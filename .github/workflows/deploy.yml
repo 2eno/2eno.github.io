@@ -33,6 +33,9 @@ jobs:
       - name: Unit-Tests
         run: npm test
 
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Build (inkl. astro check)
         run: npm run build
 
