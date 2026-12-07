@@ -102,8 +102,9 @@ for (const file of htmlFiles) {
 // 3. Sprachen: <html lang> passt zum Pfad, jede Seite hat ihr Gegenstück in der anderen Sprache
 for (const file of htmlFiles) {
   const rel = relative(DIST, file);
-  if (rel === '404.html') continue;
   const html = await readFile(file, 'utf8');
+  if (!/<meta http-equiv="Content-Security-Policy" content="[^"]*default-src 'self'/.test(html)) errors.push(`${rel}: CSP-Meta fehlt`);
+  if (rel === '404.html') continue;
   const lang = html.match(/<html lang="([a-z]+)"/)?.[1];
   const expected = rel.startsWith('de/') ? 'de' : 'en';
   if (lang !== expected) errors.push(`${rel}: <html lang="${lang}">, erwartet "${expected}"`);
