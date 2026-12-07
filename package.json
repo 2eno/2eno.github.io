@@ -10,6 +10,7 @@
     "preview": "astro preview",
     "astro": "astro",
     "check:dist": "node scripts/check-dist.mjs",
+    "test": "vitest run",
     "images": "node scripts/generate-static-images.mjs"
   },
   "engines": {
@@ -21,6 +22,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   }
 }
