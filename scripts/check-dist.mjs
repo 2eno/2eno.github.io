@@ -3,6 +3,7 @@
 //  - CNAME-Inhalt korrekt, assetlinks.json ist gültiges JSON
 //  - alle internen Links/Bilder (href/src/srcset) zeigen auf existierende Dateien
 //  - alle URLs in der sitemap.xml existieren
+//  - app-ads.txt gültig, keine Platzhalter-Fingerprints, title/description/canonical je Seite
 //  - keine externen Ressourcen (Skripte, Styles, Fonts, Bilder) eingebunden
 // Aufruf: npm run check:dist   (nach npm run build)
 import { readFile, readdir, stat } from 'node:fs/promises';
@@ -59,13 +60,35 @@ if ((await readFile(join(DIST, 'CNAME'), 'utf8').catch(() => '')).trim() !== '2e
 try {
   const al = JSON.parse(await readFile(join(DIST, '.well-known/assetlinks.json'), 'utf8'));
   if (!Array.isArray(al)) errors.push('assetlinks.json ist kein Array');
-  for (const s of al) {
-    for (const fp of s.target?.sha256_cert_fingerprints ?? []) {
-      if (fp.startsWith('[')) console.warn(`Hinweis: Platzhalter-Fingerprint für ${s.target.package_name} – vor App-Links-Nutzung ersetzen.`);
+  // Einträge existieren nur für Apps mit appLinks.enabled → Platzhalter/leer wäre live wirkungslos.
+  const fpRe = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/i;
+  for (const s of Array.isArray(al) ? al : []) {
+    const pkg = s.target?.package_name;
+    const fps = s.target?.sha256_cert_fingerprints;
+    if (!Array.isArray(fps) || fps.length === 0) {
+      errors.push(`assetlinks.json: ${pkg}: sha256_cert_fingerprints ist leer (appLinks.enabled aktiv)`);
+      continue;
+    }
+    for (const fp of fps) {
+      if (typeof fp !== 'string' || !fpRe.test(fp)) errors.push(`assetlinks.json: ${pkg}: Platzhalter/ungültiger Fingerprint „${fp}“`);
     }
   }
 } catch (e) {
   errors.push(`assetlinks.json ungültig: ${e.message}`);
+}
+
+// 1b. app-ads.txt: nicht leer, jede Nicht-Kommentarzeile „domain, id, DIRECT|RESELLER[, tag-id]“
+{
+  const txt = await readFile(join(DIST, 'app-ads.txt'), 'utf8').catch(() => null);
+  if (txt !== null) {
+    if (!txt.trim()) errors.push('app-ads.txt ist leer');
+    const lineRe = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}\s*,\s*[^\s,#\[\]]+\s*,\s*(DIRECT|RESELLER)\s*(,\s*[^\s,#]+\s*)?$/i;
+    txt.split(/\r?\n/).forEach((raw, i) => {
+      const line = raw.replace(/#.*/, '').trim();
+      // Variablen wie CONTACT=… / SUBDOMAIN=… sind laut IAB erlaubt
+      if (line && !/^[A-Z]+=\S+/i.test(line) && !lineRe.test(line)) errors.push(`app-ads.txt Zeile ${i + 1}: ungültig „${raw.trim()}“`);
+    });
+  }
 }
 
 // 2. Interne Links in allen HTML-Dateien
@@ -112,6 +135,20 @@ for (const file of htmlFiles) {
       if (!html.includes(`hreflang="${want}"`)) errors.push(`${rel}: hreflang="${want}" fehlt`);
     }
   }
+}
+
+// 3b. Metadaten: genau ein <title>, genau eine meta description, canonical beginnt mit SITE
+for (const file of htmlFiles) {
+  const rel = relative(DIST, file);
+  const html = await readFile(file, 'utf8');
+  const titles = [...html.matchAll(/<title>([^<]*)<\/title>/g)];
+  if (titles.length !== 1 || !titles[0][1].trim()) errors.push(`${rel}: erwartet genau einen nicht leeren <title>, gefunden ${titles.length}`);
+  const descs = [...html.matchAll(/<meta\b[^>]*\bname="description"[^>]*>/g)];
+  if (descs.length !== 1 || !/\bcontent="[^"]+"/.test(descs[0][0])) errors.push(`${rel}: erwartet genau eine nicht leere meta description, gefunden ${descs.length}`);
+  if (rel === '404.html') continue; // noindex, bewusst ohne canonical
+  const canon = [...html.matchAll(/<link\b[^>]*\brel="canonical"[^>]*>/g)];
+  const href = canon[0]?.[0].match(/\bhref="([^"]*)"/)?.[1];
+  if (canon.length !== 1 || !href?.startsWith(SITE)) errors.push(`${rel}: canonical fehlt/mehrfach oder beginnt nicht mit ${SITE} (${href ?? 'keiner'})`);
 }
 
 // 4. Sitemap-URLs existieren
