@@ -7,7 +7,7 @@ updates:
       interval: weekly
       time: "06:00"
       timezone: Europe/Berlin
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 5
     groups:
       astro:
         patterns:
@@ -16,10 +16,10 @@ updates:
       typescript:
         patterns:
           - "typescript"
-          - "@astrojs/check"
       fonts:
         patterns:
-          - "@fontsource*/**"
+          - "@fontsource/*"
+          - "@fontsource-variable/*"
     labels:
       - "dependencies"
     commit-message-prefix: "chore(deps):"
@@ -31,7 +31,7 @@ updates:
       interval: weekly
       time: "06:00"
       timezone: Europe/Berlin
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 5
     labels:
       - "dependencies"
     commit-message-prefix: "chore(actions):"
