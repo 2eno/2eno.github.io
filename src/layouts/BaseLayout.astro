@@ -19,6 +19,11 @@ export interface Props {
   noindex?: boolean;
 }
 
+// GitHub Pages erlaubt keine eigenen HTTP-Header, daher CSP per Meta-Tag.
+// Astro erzeugt nur JSON-LD-Inline-Scripts (Daten, keine Ausführung) – script-src braucht kein 'unsafe-inline'.
+// Inline-<style> und style-Attribute kommen vor, daher style-src 'unsafe-inline'.
+const csp = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'";
+
 const { lang, description = site.description[lang], alternates = {}, ...rest } = Astro.props;
 ---
 
@@ -26,6 +31,7 @@ const { lang, description = site.description[lang], alternates = {}, ...rest } =
 <html lang={htmlLang[lang]}>
   <head>
     <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content={csp} />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#f7f7fb" media="(prefers-color-scheme: light)" />
