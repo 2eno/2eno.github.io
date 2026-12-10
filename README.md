@@ -12,9 +12,16 @@ Voraussetzung: Node.js ≥ 22.23.4 (siehe `.nvmrc`).
 npm install
 npm run dev          # Dev-Server auf http://localhost:4321
 npm run build        # astro check + statischer Build nach dist/
-npm run check:dist   # prüft dist/: Pflichtdateien, interne Links, Sitemap, keine externen Ressourcen
+npm run check:dist   # prüft dist/: Pflichtdateien, interne Links, Sitemap, keine externen Ressourcen, warnt vor unausgefüllten `[PLATZHALTER]`-Werten
 npm run preview      # gebauten Stand lokal ansehen
 ```
+
+**Platzhalter-Check:** `check:dist` listet Seiten mit unausgefüllten `[PLATZHALTER]`-Werten
+(Impressum, Datenschutz) als Warnung auf, ohne den Deploy zu blockieren. Das optionale
+Telefonfeld (`[… optional]`) wird ignoriert. Sobald die Daten in `src/site.config.ts` stehen,
+den Check scharf stellen: in `.github/workflows/deploy.yml` beim Schritt „Build-Output prüfen“
+`env: CHECK_STRICT_PLACEHOLDERS: '1'` setzen (oder lokal `npm run check:dist -- --strict`);
+dann bricht er mit Exit-Code 1 ab. Tests der Erkennung: `node --test scripts/placeholders.test.mjs`.
 
 `npm run images` erzeugt Favicon-PNGs und das Standard-Open-Graph-Bild neu
 (nur nötig, wenn du `public/favicon.svg` oder das Design änderst).

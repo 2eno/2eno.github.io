@@ -8,6 +8,7 @@
 // Aufruf: npm run check:dist   (nach npm run build)
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { join, relative } from 'node:path';
+import { findPlaceholders } from './placeholders.mjs';
 
 const DIST = new URL('../dist/', import.meta.url).pathname;
 const SITE = 'https://2eno.dev';
@@ -157,6 +158,19 @@ const sitemap = await readFile(join(DIST, 'sitemap.xml'), 'utf8').catch(() => ''
 for (const [, loc] of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
   if (!loc.startsWith(SITE + '/')) errors.push(`sitemap: fremde URL ${loc}`);
   else if (!(await resolvesToFile(new URL(loc).pathname))) errors.push(`sitemap: Seite fehlt ${loc}`);
+}
+
+// 5. Unfilled [PLACEHOLDER] values (imprint/privacy) → warning; error with --strict / CHECK_STRICT_PLACEHOLDERS=1
+const strict = process.argv.includes('--strict') || process.env.CHECK_STRICT_PLACEHOLDERS === '1';
+const placeholderPages = [];
+for (const file of htmlFiles) {
+  const found = findPlaceholders(await readFile(file, 'utf8'));
+  if (found.length) placeholderPages.push(`${relative(DIST, file)}: ${found.join(', ')}`);
+}
+if (placeholderPages.length) {
+  const msg = `${placeholderPages.length} Seite(n) enthalten unausgefüllte Platzhalter (src/site.config.ts):\n` + placeholderPages.map((e) => `  - ${e}`).join('\n');
+  if (strict) errors.push(msg);
+  else console.warn(`⚠ WARNUNG: ${msg}\n  (Mit CHECK_STRICT_PLACEHOLDERS=1 oder --strict wird das zum Fehler.)`);
 }
 
 if (errors.length) {
