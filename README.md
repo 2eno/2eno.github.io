@@ -21,7 +21,7 @@ npm run preview      # gebauten Stand lokal ansehen
 Telefonfeld (`[… optional]`) wird ignoriert. Sobald die Daten in `src/site.config.ts` stehen,
 den Check scharf stellen: in `.github/workflows/deploy.yml` beim Schritt „Build-Output prüfen“
 `env: CHECK_STRICT_PLACEHOLDERS: '1'` setzen (oder lokal `npm run check:dist -- --strict`);
-dann bricht er mit Exit-Code 1 ab. Tests der Erkennung: `node --test scripts/placeholders.test.mjs`.
+dann bricht er mit Exit-Code 1 ab. Tests der Erkennung: `npm test` (läuft auf alle `scripts/*.test.mjs`).
 
 `npm run images` erzeugt Favicon-PNGs und das Standard-Open-Graph-Bild neu
 (nur nötig, wenn du `public/favicon.svg` oder das Design änderst).
