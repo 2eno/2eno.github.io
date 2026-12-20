@@ -10,6 +10,7 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
+import { FINGERPRINT_RE, PACKAGE_NAME_RE } from './content-patterns';
 
 /** Sprachneutraler String oder { en, de } */
 const text = z.union([z.string(), z.object({ en: z.string(), de: z.string() })]);
@@ -20,7 +21,7 @@ const paragraphs = z.object({ en: z.array(z.string()), de: z.array(z.string()) }
 const fingerprint = z
   .string()
   .regex(
-    /^(([0-9A-F]{2}:){31}[0-9A-F]{2}|\[.+\])$/,
+    FINGERPRINT_RE,
     'Erwartet SHA-256-Fingerprint wie „AB:CD:…“ (32 Hex-Paare, Großbuchstaben) oder einen [Platzhalter].',
   );
 
@@ -34,7 +35,7 @@ const apps = defineCollection({
       /** Android-Paketname (applicationId), Schema dev.eno2.<appname> */
       packageName: z
         .string()
-        .regex(/^dev\.eno2\.[a-z][a-z0-9_]*$/, 'Paketname muss dem Schema dev.eno2.<appname> folgen.'),
+        .regex(PACKAGE_NAME_RE, 'Paketname muss dem Schema dev.eno2.<appname> folgen.'),
       /** Ein knackiger Satz fürs Hero */
       tagline: text,
       /** Kurzbeschreibung (Hero, Karte, Meta-Description), ideal max. ~160 Zeichen */
