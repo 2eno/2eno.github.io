@@ -9,8 +9,10 @@
     "build": "astro check && astro build",
     "preview": "astro preview",
     "astro": "astro",
+    "test:unit": "vitest run",
+    "test:scripts": "node --test 'scripts/*.test.mjs'",
+    "test": "npm run test:unit && npm run test:scripts",
     "check:dist": "node scripts/check-dist.mjs",
-    "test": "vitest run tests && node --test 'scripts/*.test.mjs'",
     "images": "node scripts/generate-static-images.mjs"
   },
   "engines": {
