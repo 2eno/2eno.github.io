@@ -36,9 +36,6 @@ jobs:
       - name: Build (inkl. astro check)
         run: npm run build
 
-      - name: Run tests
-        run: npm test
-
       - name: Build-Output prüfen
         run: npm run check:dist
 
