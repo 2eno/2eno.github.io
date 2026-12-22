@@ -6,7 +6,7 @@
 //  - alle URLs in der sitemap.xml existieren
 //  - app-ads.txt gültig, keine Platzhalter-Fingerprints, title/description/canonical je Seite
 //  - Content-Security-Policy je Seite entspricht exakt der erwarteten Policy
-//  - keine externen Ressourcen (Skripte, Styles, Fonts, Bilder) eingebunden
+//  - keine externen Ressourcen (Skripte, Styles, Fonts, Bilder) eingebunden, auch nicht über CSS (url(), @import)
 // Aufruf: npm run check:dist   (nach npm run build)
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
@@ -57,6 +57,33 @@ async function exists(p) {
   } catch {
     return false;
   }
+}
+
+// <link>-rel-Werte, die nur verweisen und nichts laden; alles andere gilt als Ressource.
+const NAV_RELS = new Set(['canonical', 'alternate', 'me', 'author', 'license', 'help', 'next', 'prev']);
+
+/** Zeigt die URL per http(s) auf einen anderen Host? Relative Pfade und data: sind erlaubt. */
+function isExternal(url) {
+  if (!URL.canParse(url, SITE)) return false;
+  const { protocol, origin } = new URL(url, SITE);
+  return /^https?:$/.test(protocol) && origin !== SITE;
+}
+
+/** Externe Ziele von url() und @import in einem Stück CSS (Kommentare zählen nicht). */
+function externalCssUrls(css) {
+  const code = css.replace(/("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|\/\*[\s\S]*?\*\//g, (_, str) => str ?? ' ');
+  const re = /(?:url\(|@import)\s*(?:"([^"]*)"|'([^']*)'|([^\s"'();]+))/gi;
+  return [...code.matchAll(re)].map((m) => m[1] ?? m[2] ?? m[3]).filter(isExternal);
+}
+
+/** Attribute eines Start-Tags (beliebige Anführungszeichen), häufige Entities dekodiert. */
+function attributes(tag) {
+  const entities = { '&quot;': '"', '&#34;': '"', '&#x22;': '"', '&apos;': "'", '&#39;': "'", '&#x27;': "'", '&amp;': '&' };
+  const out = {};
+  for (const [, name, dq, sq, bare] of tag.matchAll(/\s([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) {
+    out[name.toLowerCase()] = (dq ?? sq ?? bare ?? '').replace(/&(?:quot|apos|amp|#34|#39|#x22|#x27);/g, (e) => entities[e]);
+  }
+  return out;
 }
 
 async function walk(dir) {
@@ -168,7 +195,8 @@ export async function checkDist({ dist, projectsDir, strict = false }) {
   }
 
   // 2. Interne Links in allen HTML-Dateien
-  const htmlFiles = (await walk(DIST)).filter((f) => f.endsWith('.html'));
+  const allFiles = await walk(DIST);
+  const htmlFiles = allFiles.filter((f) => f.endsWith('.html'));
   const attrRe = /\s(href|src|srcset|content)="([^"]+)"/g;
   for (const file of htmlFiles) {
     const html = await readFile(file, 'utf8');
@@ -188,12 +216,22 @@ export async function checkDist({ dist, projectsDir, strict = false }) {
         if (problem) errors.push(`${relative(DIST, file)}: ${problem} ${v}`);
       }
     }
-    // Externe Stylesheets/Skripte/Fonts über <link href>
-    for (const [, tag] of html.matchAll(/<link\b([^>]*)>/g)) {
-      if (/rel="(stylesheet|preload|modulepreload|preconnect)"/.test(tag) && /href="(https?:)?\/\//.test(tag)) {
-        errors.push(`${relative(DIST, file)}: externe <link>-Ressource: ${tag.trim()}`);
-      }
+    // Externe Ressourcen über <link href>: jedes rel außer rein navigierenden
+    for (const [tag] of html.matchAll(/<link\b[^>]*>/gi)) {
+      const { rel = '', href = '' } = attributes(tag);
+      const rels = rel.toLowerCase().split(/\s+/).filter(Boolean);
+      const navigational = rels.length > 0 && rels.every((r) => NAV_RELS.has(r));
+      if (!navigational && isExternal(href)) errors.push(`${relative(DIST, file)}: externe <link>-Ressource: ${tag}`);
     }
+    // Externe url()/@import in <style>-Blöcken und style-Attributen
+    const css = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]);
+    for (const [tag] of html.matchAll(/<[a-z](?:"[^"]*"|'[^']*'|[^'">])*>/gi)) css.push(attributes(tag).style ?? '');
+    for (const url of css.flatMap(externalCssUrls)) errors.push(`${relative(DIST, file)}: externe Ressource in CSS: ${url}`);
+  }
+
+  // 2b. Externe url()/@import in CSS-Dateien
+  for (const file of allFiles.filter((f) => f.endsWith('.css'))) {
+    for (const url of externalCssUrls(await readFile(file, 'utf8'))) errors.push(`${relative(DIST, file)}: externe Ressource in CSS: ${url}`);
   }
 
   // 3. CSP und Sprachen: CSP-Meta entspricht EXPECTED_CSP, <html lang> passt zum Pfad, jede Seite hat ihr Gegenstück in der anderen Sprache
