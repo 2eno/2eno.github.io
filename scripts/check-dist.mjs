@@ -7,21 +7,11 @@
 //  - keine externen Ressourcen (Skripte, Styles, Fonts, Bilder) eingebunden
 // Aufruf: npm run check:dist   (nach npm run build)
 import { readFile, readdir, stat } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { findPlaceholders } from './placeholders.mjs';
 
-const DIST = new URL('../dist/', import.meta.url).pathname;
 const SITE = 'https://2eno.dev';
-const errors = [];
-
-// Projekt-Landingpages aus anderen Repos (z. B. url: /<reponame>/) liegen nicht in dist/,
-// existieren aber live unter 2eno.dev/<reponame>/ → nicht als tote Links melden.
-const externalProjectPaths = new Set();
-const projectsDir = new URL('../src/content/projects/', import.meta.url).pathname;
-for (const f of await readdir(projectsDir).catch(() => [])) {
-  const m = (await readFile(join(projectsDir, f), 'utf8')).match(/^url:\s*['"]?(\/[^'"\s]*)/m);
-  if (m) externalProjectPaths.add(m[1]);
-}
 
 async function exists(p) {
   try {
@@ -42,139 +32,170 @@ async function walk(dir) {
   return out;
 }
 
-/** Löst einen site-internen Pfad auf eine Datei in dist/ auf (Verzeichnis → index.html). */
-async function resolvesToFile(pathname) {
-  const clean = decodeURIComponent(pathname.split('#')[0].split('?')[0]);
-  const target = join(DIST, clean);
-  if (clean.endsWith('/')) return exists(join(target, 'index.html'));
-  if (await exists(target)) return (await stat(target)).isFile() || exists(join(target, 'index.html'));
-  return false;
-}
+/**
+ * Runs all checks against a dist directory (only reads the file system).
+ * @param {{dist: string, projectsDir?: string, strict?: boolean}} opts
+ * @returns {Promise<{errors: string[], warnings: string[], htmlCount: number}>}
+ */
+export async function checkDist({ dist, projectsDir, strict = false }) {
+  const DIST = dist;
+  const errors = [];
+  const warnings = [];
 
-// 1. Pflichtdateien
-for (const f of ['CNAME', '.nojekyll', '.well-known/assetlinks.json', 'sitemap.xml', 'robots.txt', '404.html', 'app-ads.txt']) {
-  if (!(await exists(join(DIST, f)))) errors.push(`Fehlt: dist/${f}`);
-}
-if ((await readFile(join(DIST, 'CNAME'), 'utf8').catch(() => '')).trim() !== '2eno.dev') {
-  errors.push('CNAME enthält nicht „2eno.dev“');
-}
-try {
-  const al = JSON.parse(await readFile(join(DIST, '.well-known/assetlinks.json'), 'utf8'));
-  if (!Array.isArray(al)) errors.push('assetlinks.json ist kein Array');
-  // Einträge existieren nur für Apps mit appLinks.enabled → Platzhalter/leer wäre live wirkungslos.
-  const fpRe = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/i;
-  for (const s of Array.isArray(al) ? al : []) {
-    const pkg = s.target?.package_name;
-    const fps = s.target?.sha256_cert_fingerprints;
-    if (!Array.isArray(fps) || fps.length === 0) {
-      errors.push(`assetlinks.json: ${pkg}: sha256_cert_fingerprints ist leer (appLinks.enabled aktiv)`);
-      continue;
-    }
-    for (const fp of fps) {
-      if (typeof fp !== 'string' || !fpRe.test(fp)) errors.push(`assetlinks.json: ${pkg}: Platzhalter/ungültiger Fingerprint „${fp}“`);
-    }
+  // Projekt-Landingpages aus anderen Repos (z. B. url: /<reponame>/) liegen nicht in dist/,
+  // existieren aber live unter 2eno.dev/<reponame>/ → nicht als tote Links melden.
+  const externalProjectPaths = new Set();
+  for (const f of projectsDir ? await readdir(projectsDir).catch(() => []) : []) {
+    const m = (await readFile(join(projectsDir, f), 'utf8')).match(/^url:\s*['"]?(\/[^'"\s]*)/m);
+    if (m) externalProjectPaths.add(m[1]);
   }
-} catch (e) {
-  errors.push(`assetlinks.json ungültig: ${e.message}`);
-}
 
-// 1b. app-ads.txt: nicht leer, jede Nicht-Kommentarzeile „domain, id, DIRECT|RESELLER[, tag-id]“
-{
-  const txt = await readFile(join(DIST, 'app-ads.txt'), 'utf8').catch(() => null);
-  if (txt !== null) {
-    if (!txt.trim()) errors.push('app-ads.txt ist leer');
-    const lineRe = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}\s*,\s*[^\s,#\[\]]+\s*,\s*(DIRECT|RESELLER)\s*(,\s*[^\s,#]+\s*)?$/i;
-    txt.split(/\r?\n/).forEach((raw, i) => {
-      const line = raw.replace(/#.*/, '').trim();
-      // Variablen wie CONTACT=… / SUBDOMAIN=… sind laut IAB erlaubt
-      if (line && !/^[A-Z]+=\S+/i.test(line) && !lineRe.test(line)) errors.push(`app-ads.txt Zeile ${i + 1}: ungültig „${raw.trim()}“`);
-    });
+
+  /** Löst einen site-internen Pfad auf eine Datei in dist/ auf (Verzeichnis → index.html). */
+  async function resolvesToFile(pathname) {
+    const clean = decodeURIComponent(pathname.split('#')[0].split('?')[0]);
+    const target = join(DIST, clean);
+    if (clean.endsWith('/')) return exists(join(target, 'index.html'));
+    if (await exists(target)) return (await stat(target)).isFile() || exists(join(target, 'index.html'));
+    return false;
   }
-}
 
-// 2. Interne Links in allen HTML-Dateien
-const htmlFiles = (await walk(DIST)).filter((f) => f.endsWith('.html'));
-const attrRe = /\s(href|src|srcset|content)="([^"]+)"/g;
-for (const file of htmlFiles) {
-  const html = await readFile(file, 'utf8');
-  for (const [, attr, raw] of html.matchAll(attrRe)) {
-    const values = attr === 'srcset' ? raw.split(',').map((s) => s.trim().split(/\s+/)[0]) : [raw];
-    for (const v of values) {
-      if (attr === 'content' && !v.startsWith(SITE)) continue; // nur og:image/og:url etc.
-      let pathname;
-      if (v.startsWith(SITE)) pathname = new URL(v).pathname;
-      else if (v.startsWith('/') && !v.startsWith('//')) pathname = v;
-      else {
-        // externe Ressourcen (nicht Links) sind verboten
-        if (/^(https?:)?\/\//.test(v) && attr !== 'href') {
-          errors.push(`${relative(DIST, file)}: externe Ressource ${v}`);
-        }
+  // 1. Pflichtdateien
+  for (const f of ['CNAME', '.nojekyll', '.well-known/assetlinks.json', 'sitemap.xml', 'robots.txt', '404.html', 'app-ads.txt']) {
+    if (!(await exists(join(DIST, f)))) errors.push(`Fehlt: dist/${f}`);
+  }
+  if ((await readFile(join(DIST, 'CNAME'), 'utf8').catch(() => '')).trim() !== '2eno.dev') {
+    errors.push('CNAME enthält nicht „2eno.dev“');
+  }
+  try {
+    const al = JSON.parse(await readFile(join(DIST, '.well-known/assetlinks.json'), 'utf8'));
+    if (!Array.isArray(al)) errors.push('assetlinks.json ist kein Array');
+    // Einträge existieren nur für Apps mit appLinks.enabled → Platzhalter/leer wäre live wirkungslos.
+    const fpRe = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/i;
+    for (const s of Array.isArray(al) ? al : []) {
+      const pkg = s.target?.package_name;
+      const fps = s.target?.sha256_cert_fingerprints;
+      if (!Array.isArray(fps) || fps.length === 0) {
+        errors.push(`assetlinks.json: ${pkg}: sha256_cert_fingerprints ist leer (appLinks.enabled aktiv)`);
         continue;
       }
-      if (externalProjectPaths.has(pathname)) continue;
-      if (!(await resolvesToFile(pathname))) errors.push(`${relative(DIST, file)}: toter Link ${v}`);
+      for (const fp of fps) {
+        if (typeof fp !== 'string' || !fpRe.test(fp)) errors.push(`assetlinks.json: ${pkg}: Platzhalter/ungültiger Fingerprint „${fp}“`);
+      }
+    }
+  } catch (e) {
+    errors.push(`assetlinks.json ungültig: ${e.message}`);
+  }
+
+  // 1b. app-ads.txt: nicht leer, jede Nicht-Kommentarzeile „domain, id, DIRECT|RESELLER[, tag-id]“
+  {
+    const txt = await readFile(join(DIST, 'app-ads.txt'), 'utf8').catch(() => null);
+    if (txt !== null) {
+      if (!txt.trim()) errors.push('app-ads.txt ist leer');
+      const lineRe = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}\s*,\s*[^\s,#\[\]]+\s*,\s*(DIRECT|RESELLER)\s*(,\s*[^\s,#]+\s*)?$/i;
+      txt.split(/\r?\n/).forEach((raw, i) => {
+        const line = raw.replace(/#.*/, '').trim();
+        // Variablen wie CONTACT=… / SUBDOMAIN=… sind laut IAB erlaubt
+        if (line && !/^[A-Z]+=\S+/i.test(line) && !lineRe.test(line)) errors.push(`app-ads.txt Zeile ${i + 1}: ungültig „${raw.trim()}“`);
+      });
     }
   }
-  // Externe Stylesheets/Skripte/Fonts über <link href>
-  for (const [, tag] of html.matchAll(/<link\b([^>]*)>/g)) {
-    if (/rel="(stylesheet|preload|modulepreload|preconnect)"/.test(tag) && /href="(https?:)?\/\//.test(tag)) {
-      errors.push(`${relative(DIST, file)}: externe <link>-Ressource: ${tag.trim()}`);
+
+  // 2. Interne Links in allen HTML-Dateien
+  const htmlFiles = (await walk(DIST)).filter((f) => f.endsWith('.html'));
+  const attrRe = /\s(href|src|srcset|content)="([^"]+)"/g;
+  for (const file of htmlFiles) {
+    const html = await readFile(file, 'utf8');
+    for (const [, attr, raw] of html.matchAll(attrRe)) {
+      const values = attr === 'srcset' ? raw.split(',').map((s) => s.trim().split(/\s+/)[0]) : [raw];
+      for (const v of values) {
+        if (attr === 'content' && !v.startsWith(SITE)) continue; // nur og:image/og:url etc.
+        let pathname;
+        if (v.startsWith(SITE)) pathname = new URL(v).pathname;
+        else if (v.startsWith('/') && !v.startsWith('//')) pathname = v;
+        else {
+          // externe Ressourcen (nicht Links) sind verboten
+          if (/^(https?:)?\/\//.test(v) && attr !== 'href') {
+            errors.push(`${relative(DIST, file)}: externe Ressource ${v}`);
+          }
+          continue;
+        }
+        if (externalProjectPaths.has(pathname)) continue;
+        if (!(await resolvesToFile(pathname))) errors.push(`${relative(DIST, file)}: toter Link ${v}`);
+      }
+    }
+    // Externe Stylesheets/Skripte/Fonts über <link href>
+    for (const [, tag] of html.matchAll(/<link\b([^>]*)>/g)) {
+      if (/rel="(stylesheet|preload|modulepreload|preconnect)"/.test(tag) && /href="(https?:)?\/\//.test(tag)) {
+        errors.push(`${relative(DIST, file)}: externe <link>-Ressource: ${tag.trim()}`);
+      }
     }
   }
-}
 
-// 3. Sprachen: <html lang> passt zum Pfad, jede Seite hat ihr Gegenstück in der anderen Sprache
-for (const file of htmlFiles) {
-  const rel = relative(DIST, file);
-  const html = await readFile(file, 'utf8');
-  if (!/<meta http-equiv="Content-Security-Policy" content="[^"]*default-src 'self'/.test(html)) errors.push(`${rel}: CSP-Meta fehlt`);
-  if (rel === '404.html') continue;
-  const lang = html.match(/<html lang="([a-z]+)"/)?.[1];
-  const expected = rel.startsWith('de/') ? 'de' : 'en';
-  if (lang !== expected) errors.push(`${rel}: <html lang="${lang}">, erwartet "${expected}"`);
-  if (!html.includes('noindex')) {
-    for (const want of ['en', 'de']) {
-      if (!html.includes(`hreflang="${want}"`)) errors.push(`${rel}: hreflang="${want}" fehlt`);
+  // 3. Sprachen: <html lang> passt zum Pfad, jede Seite hat ihr Gegenstück in der anderen Sprache
+  for (const file of htmlFiles) {
+    const rel = relative(DIST, file);
+    const html = await readFile(file, 'utf8');
+    if (!/<meta http-equiv="Content-Security-Policy" content="[^"]*default-src 'self'/.test(html)) errors.push(`${rel}: CSP-Meta fehlt`);
+    if (rel === '404.html') continue;
+    const lang = html.match(/<html lang="([a-z]+)"/)?.[1];
+    const expected = rel.startsWith('de/') ? 'de' : 'en';
+    if (lang !== expected) errors.push(`${rel}: <html lang="${lang}">, erwartet "${expected}"`);
+    if (!html.includes('noindex')) {
+      for (const want of ['en', 'de']) {
+        if (!html.includes(`hreflang="${want}"`)) errors.push(`${rel}: hreflang="${want}" fehlt`);
+      }
     }
   }
+
+  // 3b. Metadaten: genau ein <title>, genau eine meta description, canonical beginnt mit SITE
+  for (const file of htmlFiles) {
+    const rel = relative(DIST, file);
+    const html = await readFile(file, 'utf8');
+    const titles = [...html.matchAll(/<title>([^<]*)<\/title>/g)];
+    if (titles.length !== 1 || !titles[0][1].trim()) errors.push(`${rel}: erwartet genau einen nicht leeren <title>, gefunden ${titles.length}`);
+    const descs = [...html.matchAll(/<meta\b[^>]*\bname="description"[^>]*>/g)];
+    if (descs.length !== 1 || !/\bcontent="[^"]+"/.test(descs[0][0])) errors.push(`${rel}: erwartet genau eine nicht leere meta description, gefunden ${descs.length}`);
+    if (rel === '404.html') continue; // noindex, bewusst ohne canonical
+    const canon = [...html.matchAll(/<link\b[^>]*\brel="canonical"[^>]*>/g)];
+    const href = canon[0]?.[0].match(/\bhref="([^"]*)"/)?.[1];
+    if (canon.length !== 1 || !href?.startsWith(SITE)) errors.push(`${rel}: canonical fehlt/mehrfach oder beginnt nicht mit ${SITE} (${href ?? 'keiner'})`);
+  }
+
+  // 4. Sitemap-URLs existieren
+  const sitemap = await readFile(join(DIST, 'sitemap.xml'), 'utf8').catch(() => '');
+  for (const [, loc] of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
+    if (!loc.startsWith(SITE + '/')) errors.push(`sitemap: fremde URL ${loc}`);
+    else if (!(await resolvesToFile(new URL(loc).pathname))) errors.push(`sitemap: Seite fehlt ${loc}`);
+  }
+
+  // 5. Unfilled [PLACEHOLDER] values (imprint/privacy) → warning; error with --strict / CHECK_STRICT_PLACEHOLDERS=1
+  const placeholderPages = [];
+  for (const file of htmlFiles) {
+    const found = findPlaceholders(await readFile(file, 'utf8'));
+    if (found.length) placeholderPages.push(`${relative(DIST, file)}: ${found.join(', ')}`);
+  }
+  if (placeholderPages.length) {
+    const msg = `${placeholderPages.length} Seite(n) enthalten unausgefüllte Platzhalter (src/site.config.ts):\n` + placeholderPages.map((e) => `  - ${e}`).join('\n');
+    if (strict) errors.push(msg);
+    else warnings.push(`⚠ WARNUNG: ${msg}\n  (Mit CHECK_STRICT_PLACEHOLDERS=1 oder --strict wird das zum Fehler.)`);
+  }
+
+
+  return { errors, warnings, htmlCount: htmlFiles.length };
 }
 
-// 3b. Metadaten: genau ein <title>, genau eine meta description, canonical beginnt mit SITE
-for (const file of htmlFiles) {
-  const rel = relative(DIST, file);
-  const html = await readFile(file, 'utf8');
-  const titles = [...html.matchAll(/<title>([^<]*)<\/title>/g)];
-  if (titles.length !== 1 || !titles[0][1].trim()) errors.push(`${rel}: erwartet genau einen nicht leeren <title>, gefunden ${titles.length}`);
-  const descs = [...html.matchAll(/<meta\b[^>]*\bname="description"[^>]*>/g)];
-  if (descs.length !== 1 || !/\bcontent="[^"]+"/.test(descs[0][0])) errors.push(`${rel}: erwartet genau eine nicht leere meta description, gefunden ${descs.length}`);
-  if (rel === '404.html') continue; // noindex, bewusst ohne canonical
-  const canon = [...html.matchAll(/<link\b[^>]*\brel="canonical"[^>]*>/g)];
-  const href = canon[0]?.[0].match(/\bhref="([^"]*)"/)?.[1];
-  if (canon.length !== 1 || !href?.startsWith(SITE)) errors.push(`${rel}: canonical fehlt/mehrfach oder beginnt nicht mit ${SITE} (${href ?? 'keiner'})`);
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  const strict = process.argv.includes('--strict') || process.env.CHECK_STRICT_PLACEHOLDERS === '1';
+  const { errors, warnings, htmlCount } = await checkDist({
+    dist: new URL('../dist/', import.meta.url).pathname,
+    projectsDir: new URL('../src/content/projects/', import.meta.url).pathname,
+    strict,
+  });
+  for (const w of warnings) console.warn(w);
+  if (errors.length) {
+    console.error(`✗ ${errors.length} Problem(e) gefunden:\n` + errors.map((e) => `  - ${e}`).join('\n'));
+    process.exit(1);
+  }
+  console.log(`✓ dist/ geprüft: ${htmlCount} HTML-Seiten, Pflichtdateien vorhanden, keine toten internen Links.`);
 }
-
-// 4. Sitemap-URLs existieren
-const sitemap = await readFile(join(DIST, 'sitemap.xml'), 'utf8').catch(() => '');
-for (const [, loc] of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
-  if (!loc.startsWith(SITE + '/')) errors.push(`sitemap: fremde URL ${loc}`);
-  else if (!(await resolvesToFile(new URL(loc).pathname))) errors.push(`sitemap: Seite fehlt ${loc}`);
-}
-
-// 5. Unfilled [PLACEHOLDER] values (imprint/privacy) → warning; error with --strict / CHECK_STRICT_PLACEHOLDERS=1
-const strict = process.argv.includes('--strict') || process.env.CHECK_STRICT_PLACEHOLDERS === '1';
-const placeholderPages = [];
-for (const file of htmlFiles) {
-  const found = findPlaceholders(await readFile(file, 'utf8'));
-  if (found.length) placeholderPages.push(`${relative(DIST, file)}: ${found.join(', ')}`);
-}
-if (placeholderPages.length) {
-  const msg = `${placeholderPages.length} Seite(n) enthalten unausgefüllte Platzhalter (src/site.config.ts):\n` + placeholderPages.map((e) => `  - ${e}`).join('\n');
-  if (strict) errors.push(msg);
-  else console.warn(`⚠ WARNUNG: ${msg}\n  (Mit CHECK_STRICT_PLACEHOLDERS=1 oder --strict wird das zum Fehler.)`);
-}
-
-if (errors.length) {
-  console.error(`✗ ${errors.length} Problem(e) gefunden:\n` + errors.map((e) => `  - ${e}`).join('\n'));
-  process.exit(1);
-}
-console.log(`✓ dist/ geprüft: ${htmlFiles.length} HTML-Seiten, Pflichtdateien vorhanden, keine toten internen Links.`);

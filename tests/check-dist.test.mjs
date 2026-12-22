@@ -1,0 +1,157 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { checkDist } from '../scripts/check-dist.mjs';
+
+const FP = Array.from({ length: 32 }, () => 'AB').join(':');
+const SITE = 'https://2eno.dev';
+
+const page = (o = {}) => {
+  const { lang = 'en', path = '/', extra = '', csp = true, title = 'Home' } = o;
+  return `<!doctype html><html lang="${lang}"><head>
+${csp ? `<meta http-equiv="Content-Security-Policy" content="default-src 'self'">` : ''}
+<title>${title}</title><meta name="description" content="desc">
+<link rel="canonical" href="${SITE}${path}">
+<link rel="alternate" hreflang="en" href="${SITE}/"><link rel="alternate" hreflang="de" href="${SITE}/de/">
+</head><body>${extra}</body></html>`;
+};
+
+const base = {
+  CNAME: '2eno.dev\n',
+  '.nojekyll': '',
+  '.well-known/assetlinks.json': JSON.stringify([{ target: { package_name: 'a.b', sha256_cert_fingerprints: [FP] } }]),
+  'sitemap.xml': `<urlset><url><loc>${SITE}/</loc></url></urlset>`,
+  'robots.txt': 'User-agent: *\n',
+  '404.html': page({ title: '404' }).replace('</head>', '<meta name="robots" content="noindex"></head>').replace(/<link rel="canonical"[^>]*>/, ''),
+  'app-ads.txt': '# comment\nexample.com, pub-123, DIRECT, f08c47fec0942fa0\nCONTACT=a@b.c\n',
+  'index.html': page(),
+  'de/index.html': page({ lang: 'de', path: '/de/' }),
+};
+
+let dir;
+async function make(overrides = {}) {
+  const files = { ...base, ...overrides };
+  for (const [f, c] of Object.entries(files)) {
+    if (c === null) continue;
+    await mkdir(dirname(join(dir, f)), { recursive: true });
+    await writeFile(join(dir, f), c);
+  }
+  return checkDist({ dist: dir });
+}
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'check-dist-'));
+});
+afterEach(() => rm(dir, { recursive: true, force: true }));
+
+describe('checkDist', () => {
+  it('passes on a valid dist', async () => {
+    const r = await make();
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+    expect(r.htmlCount).toBe(3);
+  });
+
+  it('reports a missing required file', async () => {
+    const r = await make({ 'robots.txt': null });
+    expect(r.errors).toContain('Fehlt: dist/robots.txt');
+  });
+
+  it('reports a wrong CNAME', async () => {
+    const r = await make({ CNAME: 'example.org' });
+    expect(r.errors.some((e) => e.startsWith('CNAME'))).toBe(true);
+  });
+
+  it('reports invalid assetlinks.json', async () => {
+    const r = await make({ '.well-known/assetlinks.json': '{not json' });
+    expect(r.errors.some((e) => e.startsWith('assetlinks.json ungültig'))).toBe(true);
+  });
+
+  it('reports placeholder and empty assetlinks fingerprints', async () => {
+    const r = await make({
+      '.well-known/assetlinks.json': JSON.stringify([
+        { target: { package_name: 'p.one', sha256_cert_fingerprints: ['[SHA256]'] } },
+        { target: { package_name: 'p.two', sha256_cert_fingerprints: [] } },
+      ]),
+    });
+    expect(r.errors.some((e) => e.includes('p.one') && e.includes('Fingerprint'))).toBe(true);
+    expect(r.errors.some((e) => e.includes('p.two') && e.includes('leer'))).toBe(true);
+  });
+
+  it('reports invalid and empty app-ads.txt', async () => {
+    const bad = await make({ 'app-ads.txt': 'not a valid line\n' });
+    expect(bad.errors.some((e) => e.startsWith('app-ads.txt Zeile 1'))).toBe(true);
+    await rm(dir, { recursive: true, force: true });
+    dir = await mkdtemp(join(tmpdir(), 'check-dist-'));
+    const empty = await make({ 'app-ads.txt': '  \n' });
+    expect(empty.errors).toContain('app-ads.txt ist leer');
+  });
+
+  it('reports dead internal links but accepts existing ones', async () => {
+    const r = await make({ 'index.html': page({ extra: '<a href="/de/">ok</a><a href="/missing/">x</a>' }) });
+    expect(r.errors).toEqual(['index.html: toter Link /missing/']);
+  });
+
+  it('skips links to external project paths from content files', async () => {
+    const projects = join(dir, '_projects');
+    await mkdir(projects);
+    await writeFile(join(projects, 'x.md'), "---\nurl: '/other-repo/'\n---\n");
+    await make({ 'index.html': page({ extra: '<a href="/other-repo/">p</a>' }) });
+    const r = await checkDist({ dist: dir, projectsDir: projects });
+    expect(r.errors).toEqual([]);
+  });
+
+  it('reports external resources but allows external hyperlinks', async () => {
+    const r = await make({
+      'index.html': page({ extra: '<a href="https://example.com">ok</a><img src="https://cdn.example.com/a.png">' }),
+    });
+    expect(r.errors).toEqual(['index.html: externe Ressource https://cdn.example.com/a.png']);
+  });
+
+  it('reports sitemap URLs that do not exist or are foreign', async () => {
+    const r = await make({
+      'sitemap.xml': `<urlset><url><loc>${SITE}/gone/</loc></url><url><loc>https://other.org/</loc></url></urlset>`,
+    });
+    expect(r.errors).toContain(`sitemap: Seite fehlt ${SITE}/gone/`);
+    expect(r.errors).toContain('sitemap: fremde URL https://other.org/');
+  });
+
+  it('reports a missing CSP meta tag', async () => {
+    const r = await make({ 'index.html': page({ csp: false }) });
+    expect(r.errors).toEqual(['index.html: CSP-Meta fehlt']);
+  });
+
+  it('reports a wrong html lang and missing hreflang', async () => {
+    const r = await make({ 'de/index.html': page({ lang: 'en', path: '/de/' }).replace(/<link rel="alternate" hreflang="de"[^>]*>/, '') });
+    expect(r.errors.some((e) => e.includes('de/index.html') && e.includes('erwartet "de"'))).toBe(true);
+    expect(r.errors).toContain('de/index.html: hreflang="de" fehlt');
+  });
+
+  it('reports missing title, duplicate description and bad canonical', async () => {
+    const html = page({ title: '' }).replace('<meta name="description" content="desc">', '<meta name="description" content="a"><meta name="description" content="b">').replace(SITE + '/"', 'https://evil.example/"');
+    const r = await make({ 'index.html': html });
+    expect(r.errors.some((e) => e.includes('<title>'))).toBe(true);
+    expect(r.errors.some((e) => e.includes('meta description'))).toBe(true);
+    expect(r.errors.some((e) => e.includes('canonical'))).toBe(true);
+  });
+
+  describe('unfilled placeholders', () => {
+    const ph = { 'index.html': page({ extra: '<mark class="placeholder">[E-MAIL-ADRESSE]</mark>' }) };
+
+    it('warns by default', async () => {
+      const r = await make(ph);
+      expect(r.errors).toEqual([]);
+      expect(r.warnings).toHaveLength(1);
+      expect(r.warnings[0]).toContain('[E-MAIL-ADRESSE]');
+    });
+
+    it('fails in strict mode', async () => {
+      await make(ph);
+      const r = await checkDist({ dist: dir, strict: true });
+      expect(r.warnings).toEqual([]);
+      expect(r.errors).toHaveLength(1);
+      expect(r.errors[0]).toContain('[E-MAIL-ADRESSE]');
+    });
+  });
+});
