@@ -50,7 +50,6 @@ export async function checkDist({ dist, projectsDir, strict = false }) {
     if (m) externalProjectPaths.add(m[1]);
   }
 
-
   /** Löst einen site-internen Pfad auf eine Datei in dist/ auf (Verzeichnis → index.html). */
   async function resolvesToFile(pathname) {
     const clean = decodeURIComponent(pathname.split('#')[0].split('?')[0]);
@@ -180,7 +179,6 @@ export async function checkDist({ dist, projectsDir, strict = false }) {
     if (strict) errors.push(msg);
     else warnings.push(`⚠ WARNUNG: ${msg}\n  (Mit CHECK_STRICT_PLACEHOLDERS=1 oder --strict wird das zum Fehler.)`);
   }
-
 
   return { errors, warnings, htmlCount: htmlFiles.length };
 }

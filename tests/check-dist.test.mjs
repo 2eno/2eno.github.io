@@ -94,11 +94,11 @@ describe('checkDist', () => {
   });
 
   it('skips links to external project paths from content files', async () => {
-    const projects = join(dir, '_projects');
-    await mkdir(projects);
+    const projects = await mkdtemp(join(tmpdir(), 'check-dist-projects-'));
     await writeFile(join(projects, 'x.md'), "---\nurl: '/other-repo/'\n---\n");
     await make({ 'index.html': page({ extra: '<a href="/other-repo/">p</a>' }) });
     const r = await checkDist({ dist: dir, projectsDir: projects });
+    await rm(projects, { recursive: true, force: true });
     expect(r.errors).toEqual([]);
   });
 
