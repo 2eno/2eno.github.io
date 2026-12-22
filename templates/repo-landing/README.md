@@ -11,11 +11,11 @@ automatisch unter `https://2eno.dev/<reponame>/`, solange das Projekt-Repo
 **keine eigene** Custom Domain (`CNAME`-Datei) hat.
 
 Weil die Projektseite auf derselben Domain liegt, kann sie Favicon
-(`/favicon.svg`), Impressum (`/impressum/`) und Datenschutz (`/datenschutz/`)
+(`/favicon.svg`), Impressum (`/de/impressum/`) und Datenschutz (`/de/datenschutz/`)
 der Hauptseite direkt verlinken.
 
 > **Achtung, Namenskollision:** Eine Projektseite überdeckt gleichnamige Pfade der
-> Hauptseite. Kein Repo `apps`, `impressum`, `datenschutz` o. Ä. mit Pages betreiben.
+> Hauptseite. Kein Repo `apps`, `de`, `imprint`, `privacy` o. Ä. mit Pages betreiben.
 
 ## Verwendung
 
