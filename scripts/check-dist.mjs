@@ -72,8 +72,8 @@ function isExternal(url) {
 /** Externe Ziele von url() und @import in einem Stück CSS (Kommentare zählen nicht). */
 function externalCssUrls(css) {
   const code = css.replace(/("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|\/\*[\s\S]*?\*\//g, (_, str) => str ?? ' ');
-  const re = /(?:url\(|@import)\s*(?:"([^"]*)"|'([^']*)'|([^\s"'();]+))/gi;
-  return [...code.matchAll(re)].map((m) => m[1] ?? m[2] ?? m[3]).filter(isExternal);
+  const re = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^\s"'();]+))\)|@import\s+(?:"([^"]*)"|'([^']*)')/gi;
+  return [...code.matchAll(re)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5]).filter(isExternal);
 }
 
 /** Attribute eines Start-Tags (beliebige Anführungszeichen), häufige Entities dekodiert. */

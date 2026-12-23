@@ -221,11 +221,15 @@ describe('checkDist', () => {
     const cases = {
       'url() in a CSS file': { 'a.css': `body{background:url(${ext})}` },
       '@import in a CSS file': { 'a.css': `@import "${ext}";` },
+      '@import url() in a CSS file (double-quoted)': { 'a.css': `@import url("${ext}");` },
+      '@import url() in a CSS file (single-quoted)': { 'a.css': `@import url('${ext}');` },
+      '@import url() in a CSS file (bare)': { 'a.css': `@import url(${ext});` },
       'url() in an inline style': html(`<p style="background:url(&quot;${ext}&quot;)">x</p>`),
       'rel=icon': html(`<link rel="icon" href="${ext}">`),
       'rel=dns-prefetch': html(`<link rel="dns-prefetch" href="//cdn.example.com/x">`),
       'multi-value rel': html(`<link rel="shortcut icon" href="${ext}">`),
       'url() in a <style> block': html(`<style>@font-face{src:url('${ext}')}</style>`),
+      '@import url() in a <style> block': html(`<style>@import url("${ext}");</style>`),
       'alternate stylesheet': html(`<link rel="alternate stylesheet" href="${ext}">`),
     };
 
