@@ -33,6 +33,14 @@ der Hauptseite direkt verlinken.
    Das Prüfskript `npm run check:dist` ignoriert solche Pfade, weil die Seite
    aus einem anderen Repo kommt und nicht in `dist/` liegt.
 
+## Content-Security-Policy
+
+Die Vorlage enthält einen `<meta http-equiv="Content-Security-Policy">`-Tag,
+der dem der Hauptseite entspricht. Er blockiert das Laden von Skripten und
+Stylesheets von Drittanbietern. Füge keine externen Ressourcen (z. B.
+Google Analytics, CDNs, Webfonts) hinzu, es sei denn, du passt das CSP
+entsprechend an.
+
 ## Design aktualisieren
 
 `docs/style.css` ist eine Kopie von `src/styles/global.css` der Hauptseite plus
