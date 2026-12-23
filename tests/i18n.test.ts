@@ -68,6 +68,21 @@ describe('inlineMd', () => {
     expect(out).toContain('&lt;b&gt;x&lt;/b&gt;');
     expect(out).not.toContain('<b>');
   });
+
+  it('Code-Spans mit Sternchen: `*.apk` und `*.aab` bleiben literal', () => {
+    const out = inlineMd('`*.apk` und `*.aab`');
+    expect(out).toBe('<code>*.apk</code> und <code>*.aab</code>');
+  });
+
+  it('Code-Span mit Asterismen: `a ** b ** c`', () => {
+    const out = inlineMd('`a ** b ** c`');
+    expect(out).toBe('<code>a ** b ** c</code>');
+  });
+
+  it('Code-Span mit Markdown-Link-Syntax: `[x](/y)`', () => {
+    const out = inlineMd('`[x](/y)`');
+    expect(out).toBe('<code>[x](/y)</code>');
+  });
 });
 
 describe('switchHref', () => {

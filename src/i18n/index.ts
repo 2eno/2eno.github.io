@@ -46,8 +46,16 @@ export function inlineMd(text: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
-  return esc
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
+
+  // Extract inline code spans so the bold/italic/link regexes don't touch their contents.
+  const codeSpans: string[] = [];
+  const withPlaceholders = esc.replace(/`([^`]+)`/g, (_, inner) => {
+    codeSpans.push(`<code>${inner}</code>`);
+    return `\x00code${codeSpans.length - 1}\x00`;
+  });
+
+  // Apply bold, italic, and link regexes to the placeholder string.
+  const processed = withPlaceholders
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*\s][^*]*)\*/g, '<em>$1</em>')
     .replace(
@@ -55,6 +63,9 @@ export function inlineMd(text: string): string {
       (_, label, href) =>
         `<a href="${href}"${href.startsWith('http') ? ' rel="noopener"' : ''}>${label}</a>`,
     );
+
+  // Reinsert code spans.
+  return processed.replace(/\x00code(\d+)\x00/g, (_, i) => codeSpans[Number(i)]);
 }
 
 /** Datumsformat je Sprache */
