@@ -37,6 +37,31 @@ const filledPrivacy = {
   ],
 };
 
+/** Own placeholders, so the tests keep passing once the owner fills in src/site.config.ts. */
+const placeholders = {
+  contact: {
+    name: '[Name]',
+    street: '[Street]',
+    city: '[City]',
+    email: '[Email]',
+    phone: '[Phone – optional]',
+  },
+  legal: {
+    privacyLastUpdated: '[Date]',
+    supervisoryAuthority: { en: '[Authority en]', de: '[Authority de]' },
+    githubCertification: { en: '[GitHub en]', de: '[GitHub de]' },
+    cloudflareCertification: { en: '[Cloudflare en]', de: '[Cloudflare de]' },
+    imprintExtra: { en: '[Imprint extra en]', de: '[Imprint extra de]' },
+  },
+};
+const unfilled = (site: any) => ({
+  ...site,
+  cloudflareProxy: true,
+  legalReviewed: false,
+  contact: { ...site.contact, ...placeholders.contact },
+  legal: { ...site.legal, ...placeholders.legal },
+});
+
 /** Replaces every [placeholder] in the config, so fields added later are covered too. */
 function fill(value: unknown): unknown {
   if (typeof value === 'string') return isPlaceholder(value) ? `Filled ${value.slice(1, -1)}` : value;
@@ -47,13 +72,10 @@ function fill(value: unknown): unknown {
   return value;
 }
 
-async function render(lang: 'en' | 'de', appPrivacy: object, overrides?: (site: any) => object) {
+async function render(lang: 'en' | 'de', appPrivacy: object, overrides: (site: any) => object) {
   vi.resetModules();
-  vi.doUnmock('../src/site.config');
-  if (overrides) {
-    const { site } = await vi.importActual<typeof import('../src/site.config')>('../src/site.config');
-    vi.doMock('../src/site.config', () => ({ site: overrides(site) }));
-  }
+  const { site } = await vi.importActual<typeof import('../src/site.config')>('../src/site.config');
+  vi.doMock('../src/site.config', () => ({ site: overrides(site) }));
   // Parse through the real schema: fields missing there would be dropped in the build, too.
   const { collections } = await import('../src/content.config');
   const { z } = await import('astro/zod');
@@ -82,7 +104,7 @@ async function render(lang: 'en' | 'de', appPrivacy: object, overrides?: (site: 
 }
 
 const complete = (site: any) => {
-  const filled = fill(site) as any;
+  const filled = fill(unfilled(site)) as any;
   return { ...filled, legalReviewed: true, legal: { ...filled.legal, privacyLastUpdated: '2026-01-31' } };
 };
 
@@ -97,15 +119,15 @@ describe.each(langs)('legal pages (%s)', (lang) => {
       expect(html.includes('translation-note'), name).toBe(lang === 'en');
     }
     expect(pages.sitePrivacy).toContain(lang === 'en' ? '31 January 2026' : '31. Januar 2026');
+    expect(pages.sitePrivacy).toContain(`Filled Cloudflare ${lang}`);
     for (const value of ['app legal basis', 'service legal basis', 'service transfer', 'service retention']) {
       expect(pages.appPrivacy).toContain(`${value} (${lang})`);
     }
   });
 
-  it('report every missing value with the default config', async () => {
-    const { site } = await vi.importActual<typeof import('../src/site.config')>('../src/site.config');
-    const pages = await render(lang, privacy);
-    const { legal, contact } = site;
+  it('report every missing value while nothing is filled in', async () => {
+    const pages = await render(lang, privacy, unfilled);
+    const { contact, legal } = placeholders;
     const expected = {
       imprint: [contact.name, contact.street, contact.city, contact.email, legal.imprintExtra[lang]],
       sitePrivacy: [
@@ -136,6 +158,14 @@ describe.each(langs)('legal pages (%s)', (lang) => {
       return { ...filled, legal: { ...filled.legal, imprintExtra: { en: '', de: '' } } };
     });
     expect(imprint).not.toContain('<p class="muted"></p>');
-    expect(imprint).not.toContain('27a UStG');
+    expect(imprint).not.toContain('Imprint extra');
   });
+});
+
+it.each(['', '  ', { en: 'Filled', de: '' }])('rejects empty legal details of an app (%j)', async (empty) => {
+  await expect(render('en', { ...filledPrivacy, legalBasis: empty }, unfilled)).rejects.toThrow();
+  for (const field of ['legalBasis', 'thirdCountryTransfer', 'retention']) {
+    const services = [{ ...service, [field]: empty }];
+    await expect(render('en', { ...privacy, thirdPartyServices: services }, unfilled), field).rejects.toThrow();
+  }
 });

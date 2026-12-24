@@ -44,7 +44,7 @@ export const site = {
    */
   legal: {
     /** Stand der Website-Datenschutzerklärung als ISO-Datum, z. B. '2026-01-31'. */
-    privacyLastUpdated: '[DATUM]',
+    privacyLastUpdated: '[DATE / DATUM]',
     /**
      * Zuständige Datenschutz-Aufsichtsbehörde. Steht im Satz nach „z. B.“ bzw. „oder“,
      * daher mit Artikel: en „the …“, de „bei der …“ / „beim …“.
