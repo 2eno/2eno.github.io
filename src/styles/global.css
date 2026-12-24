@@ -404,7 +404,7 @@ code {
   font-weight: 600;
   padding: 0.15rem 0.6rem;
   border-radius: 999px;
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
   color: var(--accent);
   border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
   white-space: nowrap;
@@ -419,10 +419,10 @@ code {
 }
 
 .badge[data-status='released'] {
-  --accent: #16a34a;
+  --accent: #166534;
 }
 .badge[data-status='beta'] {
-  --accent: #d97706;
+  --accent: #92400e;
 }
 .badge[data-status='in-development'],
 .badge[data-status='coming-soon'] {
