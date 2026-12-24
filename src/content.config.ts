@@ -14,6 +14,9 @@ import { FINGERPRINT_RE, PACKAGE_NAME_RE } from './content-patterns';
 
 /** Sprachneutraler String oder { en, de } */
 const text = z.union([z.string(), z.object({ en: z.string(), de: z.string() })]);
+/** Wie `text`, aber nicht leer: Leere Rechtsangaben würden sonst ohne [Platzhalter] veröffentlicht. */
+const nonEmpty = z.string().trim().min(1);
+const legalText = z.union([nonEmpty, z.object({ en: nonEmpty, de: nonEmpty })]);
 /** Absätze für längere Texte (Inline-Markdown: **fett**, `code`, [Link](url)) */
 const paragraphs = z.object({ en: z.array(z.string()), de: z.array(z.string()) });
 
@@ -105,6 +108,8 @@ const apps = defineCollection({
             }),
           )
           .default([]),
+        /** Geprüfte Rechtsgrundlagen (ganze Sätze); ersetzt den Standardtext samt [Platzhalter]. Nur bei collectsPersonalData sichtbar. */
+        legalBasis: legalText.optional(),
         permissions: z.array(z.object({ name: z.string(), reason: text })).default([]),
         thirdPartyServices: z
           .array(
@@ -113,6 +118,10 @@ const apps = defineCollection({
               provider: text,
               purpose: text,
               privacyPolicyUrl: z.url(),
+              /** Rechtsgrundlage, Drittlandübermittlung (auch „keine“) und Speicherdauer; fehlende Angaben erscheinen als [Platzhalter] */
+              legalBasis: legalText.optional(),
+              thirdCountryTransfer: legalText.optional(),
+              retention: legalText.optional(),
             }),
           )
           .default([]),

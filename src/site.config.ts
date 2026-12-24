@@ -38,6 +38,42 @@ export const site = {
     /** Optional; eine schnelle Kontaktaufnahme muss aber möglich sein (§ 5 DDG). */
     phone: '[TELEFON – optional]',
   },
+  /**
+   * Angaben für die Rechtstexte. Nichts davon ist geprüft: [Platzhalter] durch eigene,
+   * geprüfte Angaben ersetzen. Angaben pro App stehen in src/content/apps/<appname>.md.
+   */
+  legal: {
+    /** Stand der Website-Datenschutzerklärung als ISO-Datum, z. B. '2026-01-31'. */
+    privacyLastUpdated: '[DATE / DATUM]',
+    /**
+     * Zuständige Datenschutz-Aufsichtsbehörde. Steht im Satz nach „z. B.“ bzw. „oder“,
+     * daher mit Artikel: en „the …“, de „bei der …“ / „beim …“.
+     */
+    supervisoryAuthority: {
+      en: '[competent state data protection authority]',
+      de: '[zuständige Landesdatenschutzbehörde]',
+    },
+    /** Ganze Sätze zur Zertifizierung (z. B. EU-US Data Privacy Framework) von GitHub. */
+    githubCertification: {
+      en: '[Check and state GitHub’s current certification status]',
+      de: '[Aktuellen Zertifizierungsstatus von GitHub prüfen und angeben]',
+    },
+    /** Ganze Sätze zu Zertifizierung und Auftragsverarbeitung; nur bei `cloudflareProxy: true` sichtbar. */
+    cloudflareCertification: {
+      en: '[Check and state Cloudflare’s current certification status and data processing agreement]',
+      de: '[Zertifizierungsstatus und Auftragsverarbeitungsvertrag von Cloudflare prüfen und angeben]',
+    },
+    /** Weitere Impressumsangaben. Trifft nichts davon zu: in beiden Sprachen '' eintragen. */
+    imprintExtra: {
+      en: '[If applicable, add: VAT ID under § 27a UStG, business ID, professional liability insurance etc. Omit anything that does not apply.]',
+      de: '[Falls zutreffend ergänzen: Umsatzsteuer-ID nach § 27a UStG, Wirtschafts-ID, Angaben zur Berufshaftpflicht o. Ä. Nicht zutreffende Angaben weglassen.]',
+    },
+  },
+  /**
+   * Erst auf `true` setzen, wenn alle Rechtstexte (auch die der Apps) ausgefüllt und
+   * rechtlich geprüft sind. Blendet die Hinweisbox „Vorlage – keine Rechtsberatung“ aus.
+   */
+  legalReviewed: false,
 } as const;
 
 export type SiteConfig = typeof site;

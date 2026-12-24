@@ -4,7 +4,7 @@ import LegalNotice from '../components/LegalNotice.astro';
 import Value from '../components/Value.astro';
 import { legalPaths } from '../lib/content';
 import { site } from '../site.config';
-import type { Lang } from '../i18n';
+import { l, type Lang } from '../i18n';
 
 export interface Props {
   lang: Lang;
@@ -13,6 +13,7 @@ const { lang } = Astro.props;
 const en = lang === 'en';
 const tx = (english: string, german: string) => (en ? english : german);
 const c = site.contact;
+const extra = l(site.legal.imprintExtra, lang);
 ---
 
 <BaseLayout
@@ -47,16 +48,7 @@ const c = site.contact;
       <Value value={c.city} />
     </address>
 
-    <p class="muted">
-      <mark class="placeholder">
-        {
-          tx(
-            '[If applicable, add: VAT ID under § 27a UStG, business ID, professional liability insurance etc. Omit anything that does not apply.]',
-            '[Falls zutreffend ergänzen: Umsatzsteuer-ID nach § 27a UStG, Wirtschafts-ID, Angaben zur Berufshaftpflicht o. Ä. Nicht zutreffende Angaben weglassen.]',
-          )
-        }
-      </mark>
-    </p>
+    {extra && <p class="muted"><Value value={extra} /></p>}
 
     <h2>{tx('Consumer dispute resolution', 'Verbraucherstreitbeilegung')}</h2>
     <p>

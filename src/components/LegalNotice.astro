@@ -1,5 +1,9 @@
 ---
-/** Hinweisbox für Rechtstexte, die nur Vorlagen sind. Vor dem Livegang entfernen. */
+/**
+ * Hinweisbox für Rechtstexte, die nur Vorlagen sind. Verschwindet mit `legalReviewed: true`
+ * in src/site.config.ts; der Verweis auf die deutsche Fassung bleibt davon unabhängig.
+ */
+import { site } from '../site.config';
 import type { Lang } from '../i18n';
 
 export interface Props {
@@ -10,24 +14,28 @@ export interface Props {
 const { lang, germanHref } = Astro.props;
 ---
 
-<div class="notice" role="note">
-  {
-    lang === 'de' ? (
-      <p>
-        <strong>Vorlage – keine Rechtsberatung.</strong> Dieser Text ist ein Muster mit{' '}
-        <mark class="placeholder">[Platzhaltern]</mark>. Ergänze deine Angaben und lass den Text vor
-        der Veröffentlichung rechtlich prüfen (z. B. durch eine Anwältin/einen Anwalt oder einen
-        Datenschutz-Generator). Entferne danach diesen Hinweis.
-      </p>
-    ) : (
-      <p>
-        <strong>Template – not legal advice.</strong> This text is a draft with{' '}
-        <mark class="placeholder">[placeholders]</mark>. Fill in your details and have it reviewed
-        before publishing, then remove this notice.
-      </p>
-    )
-  }
-</div>
+{
+  !site.legalReviewed && (
+    <div class="notice" role="note">
+      {
+        lang === 'de' ? (
+          <p>
+            <strong>Vorlage – keine Rechtsberatung.</strong> Dieser Text ist ein Muster mit{' '}
+            <mark class="placeholder">[Platzhaltern]</mark>. Ergänze deine Angaben und lass den Text vor
+            der Veröffentlichung rechtlich prüfen (z. B. durch eine Anwältin/einen Anwalt oder einen
+            Datenschutz-Generator). Entferne danach diesen Hinweis.
+          </p>
+        ) : (
+          <p>
+            <strong>Template – not legal advice.</strong> This text is a draft with{' '}
+            <mark class="placeholder">[placeholders]</mark>. Fill in your details and have it reviewed
+            before publishing, then remove this notice.
+          </p>
+        )
+      }
+    </div>
+  )
+}
 {
   germanHref && (
     <p class="muted translation-note" lang="en">

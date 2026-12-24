@@ -53,8 +53,17 @@ privacy:
   collectsPersonalData: false
   developerReceivesData: false
   dataCollected: []
+  # Reviewed legal bases, full sentences (only shown with dataCollected and collectsPersonalData: true)
+  # legalBasis: { en: …, de: … }
   permissions: []
   thirdPartyServices: []
+  #  - name: Example API
+  #    provider: Example, Inc. (USA)
+  #    purpose: { en: …, de: … }
+  #    privacyPolicyUrl: https://example.com/privacy
+  #    legalBasis: { en: …, de: … }
+  #    thirdCountryTransfer: { en: …, de: … } # say so if there is none
+  #    retention: { en: …, de: … }
   containsAds: false
   encryptedInTransit: true
   # transportNote: { en: …, de: … }

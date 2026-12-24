@@ -4,7 +4,8 @@ import LegalNotice from '../components/LegalNotice.astro';
 import Value from '../components/Value.astro';
 import { appPrivacyUrl, getApps, legalPaths } from '../lib/content';
 import { site } from '../site.config';
-import type { Lang } from '../i18n';
+import { isPlaceholder } from '../lib/legal';
+import { formatDate, l, type Lang } from '../i18n';
 
 export interface Props {
   lang: Lang;
@@ -13,6 +14,10 @@ const { lang } = Astro.props;
 const en = lang === 'en';
 const tx = (english: string, german: string) => (en ? english : german);
 const c = site.contact;
+const legal = site.legal;
+const lastUpdated = isPlaceholder(legal.privacyLastUpdated)
+  ? legal.privacyLastUpdated
+  : formatDate(new Date(legal.privacyLastUpdated), lang);
 const apps = await getApps();
 let n = 0;
 const num = () => `${++n}.`;
@@ -26,7 +31,7 @@ const num = () => `${++n}.`;
 >
   <article class="container section prose">
     <h1>{tx('Privacy policy', 'Datenschutzerklärung')}</h1>
-    <p class="muted">{tx('Last updated', 'Stand')}: <mark class="placeholder">{tx('[DATE]', '[DATUM]')}</mark></p>
+    <p class="muted">{tx('Last updated', 'Stand')}: <Value value={lastUpdated} /></p>
 
     <LegalNotice lang={lang} germanHref={en ? legalPaths.privacy.de : undefined} />
 
@@ -66,11 +71,11 @@ const num = () => `${++n}.`;
     <p>
       {
         tx(
-          'The legal basis is Art. 6(1)(f) GDPR; my legitimate interest is the reliable presentation of the website. A transfer to the USA is possible; GitHub is certified under the EU-US Data Privacy Framework.',
-          'Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; mein berechtigtes Interesse liegt in einer zuverlässigen Darstellung der Website. Eine Übermittlung in die USA ist möglich; GitHub ist unter dem EU-US Data Privacy Framework zertifiziert.',
+          'The legal basis is Art. 6(1)(f) GDPR; my legitimate interest is the reliable presentation of the website. A transfer to the USA is possible.',
+          'Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; mein berechtigtes Interesse liegt in einer zuverlässigen Darstellung der Website. Eine Übermittlung in die USA ist möglich.',
         )
       }{' '}
-      <mark class="placeholder">{tx('[Check current certification status]', '[Aktuellen Zertifizierungsstatus prüfen]')}</mark>{' '}
+      <Value value={l(legal.githubCertification, lang)} />{' '}
       {tx('More information:', 'Weitere Informationen:')}{' '}
       <a
         href={`https://docs.github.com/${lang}/site-policy/privacy-policies/github-general-privacy-statement`}
@@ -87,10 +92,10 @@ const num = () => `${++n}.`;
             'Die Domains 2eno.dev und eno2.dev sind bei der Cloudflare, Inc., 101 Townsend St., San Francisco, CA 94107, USA registriert, die auch die DNS-Auflösung übernimmt. Aufrufe dieser Website laufen durch das Netzwerk von Cloudflare, bevor sie GitHub Pages erreichen. Dabei verarbeitet Cloudflare die dafür nötigen Verbindungsdaten (insbesondere deine IP-Adresse und die aufgerufene Adresse). Aus der IP-Adresse ermittelt Cloudflare das Land, aus dem du die Seite aufrufst; Besucher:innen aus Deutschland, Österreich und der Schweiz werden auf die deutsche Fassung der Startseite weitergeleitet. Dafür wird kein Cookie gesetzt und kein Profil gebildet. Aufrufe von eno2.dev werden auf 2eno.dev weitergeleitet.',
           )}{' '}
           {tx(
-            'The legal basis is Art. 6(1)(f) GDPR; my legitimate interest is the secure delivery of the website in a suitable language. Cloudflare is certified under the EU-US Data Privacy Framework.',
-            'Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; mein berechtigtes Interesse liegt in der sicheren Auslieferung der Website in passender Sprache. Cloudflare ist unter dem EU-US Data Privacy Framework zertifiziert.',
+            'The legal basis is Art. 6(1)(f) GDPR; my legitimate interest is the secure delivery of the website in a suitable language.',
+            'Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; mein berechtigtes Interesse liegt in der sicheren Auslieferung der Website in passender Sprache.',
           )}{' '}
-          <mark class="placeholder">{tx('[Check current certification status and data processing agreement]', '[Zertifizierungsstatus und Auftragsverarbeitungsvertrag prüfen]')}</mark>{' '}
+          <Value value={l(legal.cloudflareCertification, lang)} />{' '}
           {tx('More information:', 'Weitere Informationen:')}{' '}
           <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">
             {tx('Cloudflare’s privacy policy', 'Datenschutzerklärung von Cloudflare')}
@@ -158,7 +163,7 @@ const num = () => `${++n}.`;
           'Du hast das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) sowie das Recht, der Verarbeitung aufgrund berechtigter Interessen zu widersprechen (Art. 21). Außerdem kannst du dich bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77 DSGVO), z. B.',
         )
       }{' '}
-      <mark class="placeholder">{tx('[competent state data protection authority]', '[zuständige Landesdatenschutzbehörde]')}</mark>.
+      <Value value={l(legal.supervisoryAuthority, lang)} />.
     </p>
   </article>
 </BaseLayout>
