@@ -175,7 +175,7 @@ export async function checkDist({ dist, projectsDir, strict = false }) {
     if (found.length) placeholderPages.push(`${relative(DIST, file)}: ${found.join(', ')}`);
   }
   if (placeholderPages.length) {
-    const msg = `${placeholderPages.length} Seite(n) enthalten unausgefüllte Platzhalter (src/site.config.ts):\n` + placeholderPages.map((e) => `  - ${e}`).join('\n');
+    const msg = `${placeholderPages.length} Seite(n) enthalten unausgefüllte Platzhalter (src/site.config.ts, src/content/apps/):\n` + placeholderPages.map((e) => `  - ${e}`).join('\n');
     if (strict) errors.push(msg);
     else warnings.push(`⚠ WARNUNG: ${msg}\n  (Mit CHECK_STRICT_PLACEHOLDERS=1 oder --strict wird das zum Fehler.)`);
   }

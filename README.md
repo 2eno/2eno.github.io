@@ -18,7 +18,8 @@ npm run preview      # gebauten Stand lokal ansehen
 
 **Platzhalter-Check:** `check:dist` listet Seiten mit unausgefüllten `[PLATZHALTER]`-Werten
 (Impressum, Datenschutz) als Warnung auf, ohne den Deploy zu blockieren. Das optionale
-Telefonfeld (`[… optional]`) wird ignoriert. Sobald die Daten in `src/site.config.ts` stehen,
+Telefonfeld (`[… optional]`) wird ignoriert. Sobald alle
+[Rechtsangaben](#rechtsangaben-ausfüllen) ausgefüllt sind und `legalReviewed: true` gesetzt ist,
 den Check scharf stellen: in `.github/workflows/deploy.yml` beim Schritt „Build-Output prüfen“
 `env: CHECK_STRICT_PLACEHOLDERS: '1'` setzen (oder lokal `npm run check:dist -- --strict`);
 dann bricht er mit Exit-Code 1 ab. Tests der Erkennung: `npm test` (läuft auf alle `scripts/*.test.mjs`).
@@ -93,15 +94,42 @@ Dabei die Markenrichtlinien von Google beachten.
 
 ## Vor dem Livegang
 
-- [ ] Alle `[PLATZHALTER]` in `src/site.config.ts` ersetzen (Name, Anschrift, E-Mail).
+- [ ] Alle `[PLATZHALTER]` ersetzen, siehe [Rechtsangaben ausfüllen](#rechtsangaben-ausfüllen).
       Auf der Website sind verbliebene Platzhalter gelb markiert.
 - [ ] Impressum, Datenschutzerklärung und App-Datenschutzerklärungen sind **Vorlagen** –
-      ergänzen, **rechtlich prüfen lassen** und anschließend die gelbe Hinweisbox
-      (`<LegalNotice />`) entfernen.
+      ergänzen, **rechtlich prüfen lassen** und anschließend in `src/site.config.ts`
+      `legalReviewed: true` setzen (blendet die gelbe Hinweisbox aus).
 - [ ] App-Texte und Datenschutzangaben unter `src/content/apps/` gegenlesen – sie sind aus den
       READMEs und Manifesten der Repos abgeleitet.
 - [ ] `assetlinks.json` ist leer (`[]`), bis eine App `appLinks.enabled: true` setzt.
 - [ ] `public/app-ads.txt` nur befüllen, wenn eine App Werbung zeigt.
+
+### Rechtsangaben ausfüllen
+
+Texte jeweils als `{ en: …, de: … }`. Was fehlt, erscheint auf der Website als gelber
+Platzhalter und wird von `check:dist` gemeldet.
+
+In `src/site.config.ts`:
+
+| Feld | Inhalt |
+|------|--------|
+| `contact.name`, `street`, `city`, `email` | Anbieter und Verantwortlicher |
+| `contact.phone` | optional |
+| `legal.privacyLastUpdated` | Stand der Website-Datenschutzerklärung als ISO-Datum (`2026-01-31`) |
+| `legal.supervisoryAuthority` | zuständige Aufsichtsbehörde mit Artikel (en „the …“, de „bei der …“ / „beim …“) |
+| `legal.githubCertification` | geprüfter Zertifizierungsstatus von GitHub (ganze Sätze) |
+| `legal.cloudflareCertification` | Zertifizierungsstatus und Auftragsverarbeitung bei Cloudflare (ganze Sätze; nur bei `cloudflareProxy: true` sichtbar) |
+| `legal.imprintExtra` | weitere Impressumsangaben (z. B. USt-ID); `''` in beiden Sprachen, wenn nichts zutrifft |
+| `legalReviewed` | `true`, sobald alle Rechtstexte ausgefüllt und geprüft sind |
+
+Pro App in `src/content/apps/<appname>.md` unter `privacy`:
+
+| Feld | Inhalt |
+|------|--------|
+| `legalBasis` | geprüfte Rechtsgrundlagen (ganze Sätze), ersetzt den Standardtext; nötig bei `collectsPersonalData: true` mit Einträgen in `dataCollected` |
+| `thirdPartyServices[].legalBasis` | Rechtsgrundlage des Dienstes |
+| `thirdPartyServices[].thirdCountryTransfer` | Drittlandübermittlung; auch angeben, wenn keine stattfindet |
+| `thirdPartyServices[].retention` | Speicherdauer |
 
 ## Manuelle Schritte (GitHub & Cloudflare)
 

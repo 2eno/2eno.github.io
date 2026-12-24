@@ -122,11 +122,15 @@ const num = createNumbering();
           </div>
           {p.collectsPersonalData && (
             <p>
-              {tx(
-                'Unless stated otherwise, the legal basis is Art. 6(1)(b) GDPR (providing the app features you use) or, for optional features, your consent under Art. 6(1)(a) GDPR.',
-                'Rechtsgrundlage ist, soweit nicht anders angegeben, Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung der von dir genutzten App-Funktionen) bzw. bei optionalen Funktionen deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO.',
-              )}{' '}
-              <mark class="placeholder">{tx('[Review legal bases and adjust if necessary]', '[Rechtsgrundlagen prüfen und ggf. anpassen]')}</mark>
+              {l(p.legalBasis, lang) ?? (
+                <>
+                  {tx(
+                    'Unless stated otherwise, the legal basis is Art. 6(1)(b) GDPR (providing the app features you use) or, for optional features, your consent under Art. 6(1)(a) GDPR.',
+                    'Rechtsgrundlage ist, soweit nicht anders angegeben, Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung der von dir genutzten App-Funktionen) bzw. bei optionalen Funktionen deine Einwilligung nach Art. 6 Abs. 1 lit. a DSGVO.',
+                  )}{' '}
+                  <Value value={tx('[Review legal bases and adjust if necessary]', '[Rechtsgrundlagen prüfen und ggf. anpassen]')} />
+                </>
+              )}
             </p>
           )}
         </>
@@ -169,17 +173,28 @@ const num = createNumbering();
                 <a href={s.privacyPolicyUrl} rel="noopener">
                   {tx('Provider’s privacy policy', 'Datenschutzerklärung des Anbieters')}
                 </a>
+                <ul>
+                  <li>
+                    {tx('Legal basis', 'Rechtsgrundlage')}:{' '}
+                    <Value value={l(s.legalBasis, lang) ?? tx('[Add legal basis]', '[Rechtsgrundlage ergänzen]')} />
+                  </li>
+                  <li>
+                    {tx('Third-country transfer', 'Drittlandübermittlung')}:{' '}
+                    <Value
+                      value={
+                        l(s.thirdCountryTransfer, lang) ??
+                        tx('[Add any third-country transfer, e.g. USA]', '[Ggf. Drittlandübermittlung ergänzen, z. B. USA]')
+                      }
+                    />
+                  </li>
+                  <li>
+                    {tx('Retention period', 'Speicherdauer')}:{' '}
+                    <Value value={l(s.retention, lang) ?? tx('[Add retention period]', '[Speicherdauer ergänzen]')} />
+                  </li>
+                </ul>
               </li>
             ))}
           </ul>
-          <p>
-            <mark class="placeholder">
-              {tx(
-                '[For each service, add the legal basis, any third-country transfer (e.g. USA) and the retention period]',
-                '[Für jeden Dienst Rechtsgrundlage, ggf. Drittlandübermittlung (z. B. USA) und Speicherdauer ergänzen]',
-              )}
-            </mark>
-          </p>
         </>
       ) : (
         <p>
@@ -265,9 +280,7 @@ const num = createNumbering();
           'Du hast das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21). Eine erteilte Einwilligung kannst du jederzeit mit Wirkung für die Zukunft widerrufen (Art. 7 Abs. 3 DSGVO). Außerdem hast du das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren (Art. 77 DSGVO), z. B. bei der Behörde deines Wohnorts oder',
         )
       }{' '}
-      <mark class="placeholder">
-        {tx('[competent state authority at the controller’s location]', '[zuständige Landesbehörde am Sitz des Verantwortlichen]')}
-      </mark>.
+      <Value value={l(site.legal.supervisoryAuthority, lang)} />.
     </p>
     <p>{tx('For all requests, contact:', 'Wende dich für alle Anfragen an:')} <Value value={c.email} /></p>
 

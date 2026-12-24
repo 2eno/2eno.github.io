@@ -105,6 +105,8 @@ const apps = defineCollection({
             }),
           )
           .default([]),
+        /** Geprüfte Rechtsgrundlagen (ganze Sätze); ersetzt den Standardtext samt [Platzhalter]. Nur bei collectsPersonalData sichtbar. */
+        legalBasis: text.optional(),
         permissions: z.array(z.object({ name: z.string(), reason: text })).default([]),
         thirdPartyServices: z
           .array(
@@ -113,6 +115,10 @@ const apps = defineCollection({
               provider: text,
               purpose: text,
               privacyPolicyUrl: z.url(),
+              /** Rechtsgrundlage, Drittlandübermittlung (auch „keine“) und Speicherdauer; fehlende Angaben erscheinen als [Platzhalter] */
+              legalBasis: text.optional(),
+              thirdCountryTransfer: text.optional(),
+              retention: text.optional(),
             }),
           )
           .default([]),
