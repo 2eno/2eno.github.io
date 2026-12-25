@@ -221,6 +221,12 @@ describe('checkDist', () => {
     const cases = {
       'url() in a CSS file': { 'a.css': `body{background:url(${ext})}` },
       '@import in a CSS file': { 'a.css': `@import "${ext}";` },
+      '@import without whitespace (double-quoted)': { 'a.css': `@import"${ext}";` },
+      '@import without whitespace (single-quoted)': { 'a.css': `@import'${ext}';` },
+      'url() with inner whitespace (double-quoted)': { 'a.css': `a{background:url( "${ext}" )}` },
+      'url() with inner whitespace (single-quoted)': { 'a.css': `a{background:url('${ext}' )}` },
+      'url() with inner whitespace (bare)': { 'a.css': `a{background:url(${ext} )}` },
+      'bare url() containing a semicolon': { 'a.css': `@import url(${ext}?a;b);` },
       '@import url() in a CSS file (double-quoted)': { 'a.css': `@import url("${ext}");` },
       '@import url() in a CSS file (single-quoted)': { 'a.css': `@import url('${ext}');` },
       '@import url() in a CSS file (bare)': { 'a.css': `@import url(${ext});` },
