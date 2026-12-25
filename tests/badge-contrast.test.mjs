@@ -46,87 +46,202 @@ function mixTint(accent, pct, bg) {
   return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${bl.toString(16).padStart(2, '0')}`;
 }
 
-// ---------- fixture ----------
+// ---------- fixture loaders ----------
 
-const cssText = fs.readFileSync(
-  path.join(process.cwd(), 'src', 'styles', 'global.css'),
-  'utf8',
-);
-
-// Extract hex values from CSS variable assignments.
-function extractVar(name) {
-  // Match #--name: #<hex>; but only the first (light-mode) occurrence before any @media block.
-  // For dark-mode vars inside @media (prefers-color-scheme: dark) we search separately.
-  const light = cssText.split('@media')[0];
-  const m = new RegExp(`--${name}:\\s*#([0-9a-f]{6})`, 'i').exec(light);
-  return m ? `#${m[1]}` : null;
-}
+const cwd = process.cwd();
 
 /**
- * Extract badge status colours.
- * Light-mode rules sit outside @media blocks.
- * Dark-mode rules are inside the final @media (prefers-color-scheme: dark) block.
+ * Load a CSS file, returning helpers that operate on that file.
  */
-function extractStatusColorsLight() {
-  const darkIdx = cssText.lastIndexOf('@media (prefers-color-scheme: dark)');
-  const beforeDark = cssText.slice(0, darkIdx);
-  const blocks = beforeDark.match(/\.badge\[data-status='([^']+)'\]\s*\{[^}]*--accent:\s*#([0-9a-f]{6})[^}]*\}/gi) ?? [];
-  const out = {};
-  for (const block of blocks) {
-    const m = /^\.badge\[data-status='([^']+)'\]\s*\{[^}]*--accent:\s*#([0-9a-f]{6})/i.exec(block);
-    if (m) out[m[1]] = `#${m[2]}`;
+function loadFixture(relative) {
+  const cssText = fs.readFileSync(path.join(cwd, relative), 'utf8');
+
+  /** Extract a `:root` colour variable value (e.g. "#f7f7fb") from the light :root block. */
+  function extractVar(name) {
+    const light = cssText.split('@media')[0];
+    const m = new RegExp(`--${name}:\\s*#([0-9a-f]{6})`, 'i').exec(light);
+    return m ? `#${m[1]}` : null;
   }
-  return out;
+
+  /** Extract a `:root` colour variable value from the dark :root block. */
+  function extractVarDark(name) {
+    const dark = cssText.slice(cssText.lastIndexOf('@media (prefers-color-scheme: dark)') + 1);
+    const m = new RegExp(`--${name}:\\s*#([0-9a-f]{6})`, 'i').exec(dark);
+    return m ? `#${m[1]}` : null;
+  }
+
+  /**
+   * Extract badge status colours.
+   * Light-mode rules sit outside @media blocks.
+   * Dark-mode rules are inside the final @media (prefers-color-scheme: dark) block.
+   */
+  function extractStatusColorsLight() {
+    const darkIdx = cssText.lastIndexOf('@media (prefers-color-scheme: dark)');
+    const beforeDark = cssText.slice(0, darkIdx);
+    const blocks = beforeDark.match(/\.badge\[data-status='([^']+)'\]\s*\{[^}]*--accent:\s*#([0-9a-f]{6})[^}]*\}/gi) ?? [];
+    const out = {};
+    for (const block of blocks) {
+      const m = /^\.badge\[data-status='([^']+)'\]\s*\{[^}]*--accent:\s*#([0-9a-f]{6})/i.exec(block);
+      if (m) out[m[1]] = `#${m[2]}`;
+    }
+    return out;
+  }
+
+  function extractStatusColorsDark() {
+    const dark = cssText.slice(cssText.lastIndexOf('@media (prefers-color-scheme: dark)') + 1);
+    const blocks = dark.match(/\.badge\[data-status='([^']+)'\]\s*\{[^}]*--accent:\s*#([0-9a-f]{6})[^}]*\}/gi) ?? [];
+    const out = {};
+    for (const block of blocks) {
+      const m = /^\.badge\[data-status='([^']+)'\]\s*\{[^}]*--accent:\s*#([0-9a-f]{6})/i.exec(block);
+      if (m) out[m[1]] = `#${m[2]}`;
+    }
+    return out;
+  }
+
+  /** Extract every `--name: <value>` from the light :root block. */
+  function extractLightVars() {
+    const light = cssText.split('@media')[0];
+    const m = light.matchAll(/(--[\w-]+):\s*([^;]+)/g);
+    const out = {};
+    for (const [, name, val] of m) {
+      const trimmed = val.trim();
+      // Only record hash-colour values (ignore color-mix, var(), etc.)
+      const hm = /^#([0-9a-f]{6})$/i.exec(trimmed);
+      if (hm) out[name] = `#${hm[1]}`;
+    }
+    return out;
+  }
+
+  /** Extract every `--name: <value>` from the dark :root block. */
+  function extractDarkVars() {
+    const dark = cssText.slice(cssText.lastIndexOf('@media (prefers-color-scheme: dark)') + 1);
+    const m = dark.matchAll(/(--[\w-]+):\s*([^;]+)/g);
+    const out = {};
+    for (const [, name, val] of m) {
+      const trimmed = val.trim();
+      const hm = /^#([0-9a-f]{6})$/i.exec(trimmed);
+      if (hm) out[name] = `#${hm[1]}`;
+    }
+    return out;
+  }
+
+  return {
+    cssText,
+    extractVar,
+    extractVarDark,
+    extractStatusColorsLight,
+    extractStatusColorsDark,
+    extractLightVars,
+    extractDarkVars,
+  };
 }
 
-/** Extract dark-mode badge accent colours from inside the @media (prefers-color-scheme: dark) block. */
-function extractStatusColorsDark() {
-  const dark = cssText.slice(cssText.lastIndexOf('@media (prefers-color-scheme: dark)') + 1);
-  const blocks = dark.match(/\.badge\[data-status='([^']+)'\]\s*\{[^}]*--accent:\s*#([0-9a-f]{6})[^}]*\}/gi) ?? [];
-  const out = {};
-  for (const block of blocks) {
-    const m = /^\.badge\[data-status='([^']+)'\]\s*\{[^}]*--accent:\s*#([0-9a-f]{6})/i.exec(block);
-    if (m) out[m[1]] = `#${m[2]}`;
-  }
-  return out;
-}
+// ---------- load both fixtures ----------
 
-// ---------- tests ----------
+const main = loadFixture('src/styles/global.css');
+const template = loadFixture('templates/repo-landing/docs/style.css');
+
+// ---------- :root variable drift detection ----------
+
+describe(':root colour variables must match between main site and template', () => {
+  const mainLight = main.extractLightVars();
+  const templateLight = template.extractLightVars();
+  const mainDark = main.extractDarkVars();
+  const templateDark = template.extractDarkVars();
+
+  for (const [name, val] of Object.entries(mainLight)) {
+    it(`light ${name} matches`, () => {
+      expect(templateLight[name]).toBeDefined();
+      expect(templateLight[name]).toBe(val);
+    });
+  }
+
+  for (const [name, val] of Object.entries(mainDark)) {
+    it(`dark ${name} matches`, () => {
+      expect(templateDark[name]).toBeDefined();
+      expect(templateDark[name]).toBe(val);
+    });
+  }
+
+  // Ensure template has no extra colour vars the main site lacks.
+  for (const name of Object.keys(templateLight)) {
+    if (!(name in mainLight)) {
+      it(`template light ${name} should not exist`, () => {
+        expect(name).toBe(undefined);
+      });
+    }
+  }
+  for (const name of Object.keys(templateDark)) {
+    if (!(name in mainDark)) {
+      it(`template dark ${name} should not exist`, () => {
+        expect(name).toBe(undefined);
+      });
+    }
+  }
+});
+
+// ---------- badge contrast (WCAG AA ≥ 4.5:1) ----------
+
+/**
+ * Run contrast checks for a single fixture and push scenarios into an array.
+ */
+function runContrastFor(fixture, scenarios) {
+  const bgLight = fixture.extractVar('bg');
+  const bgElevatedLight = fixture.extractVar('bg-elevated');
+  const bgLightDark = fixture.extractVarDark('bg') || '#09090f';
+  const bgElevatedLightDark = fixture.extractVarDark('bg-elevated') || '#12131c';
+
+  const lightColors = fixture.extractStatusColorsLight();
+  const darkColors = fixture.extractStatusColorsDark();
+
+  for (const [status, accent] of Object.entries(lightColors)) {
+    scenarios.push({ status, mode: 'light', accent, bg: bgLight, label: fixture.label });
+    scenarios.push({ status, mode: 'light', accent, bg: bgElevatedLight, label: fixture.label });
+  }
+  for (const [status, accent] of Object.entries(darkColors)) {
+    scenarios.push({ status, mode: 'dark', accent, bg: bgLightDark, label: fixture.label });
+    scenarios.push({ status, mode: 'dark', accent, bg: bgElevatedLightDark, label: fixture.label });
+  }
+}
 
 describe('badge contrast (WCAG AA ≥ 4.5:1)', () => {
-  const bgLight = extractVar('bg');
-  const bgElevatedLight = extractVar('bg-elevated');
-  const bgLightDark = '#09090f'; // from dark :root
-  const bgElevatedLightDark = '#12131c'; // from dark :root
+  const scenarios = [];
+  main.label = 'src/styles/global.css';
+  template.label = 'templates/repo-landing/docs/style.css';
 
-  const lightColors = extractStatusColorsLight();
-  const darkColors = extractStatusColorsDark();
+  runContrastFor(main, scenarios);
+  runContrastFor(template, scenarios);
 
   it('reports every known status for light mode', () => {
-    expect(Object.keys(lightColors).sort()).toContain('released');
-    expect(Object.keys(lightColors).sort()).toContain('beta');
+    expect(Object.keys(main.extractStatusColorsLight()).sort()).toEqual(Object.keys(template.extractStatusColorsLight()).sort());
+    expect(Object.keys(main.extractStatusColorsLight()).sort()).toContain('released');
+    expect(Object.keys(main.extractStatusColorsLight()).sort()).toContain('beta');
   });
 
   it('reports every known status for dark mode', () => {
-    expect(Object.keys(darkColors).sort()).toContain('released');
-    expect(Object.keys(darkColors).sort()).toContain('beta');
+    expect(Object.keys(main.extractStatusColorsDark()).sort()).toEqual(Object.keys(template.extractStatusColorsDark()).sort());
+    expect(Object.keys(main.extractStatusColorsDark()).sort()).toContain('released');
+    expect(Object.keys(main.extractStatusColorsDark()).sort()).toContain('beta');
   });
 
-  // Build all scenarios with status included.
-  const scenarios = [];
-  for (const [status, accent] of Object.entries(lightColors)) {
-    scenarios.push({ status, mode: 'light', accent, bg: bgLight });
-    scenarios.push({ status, mode: 'light', accent, bg: bgElevatedLight });
-  }
-  for (const [status, accent] of Object.entries(darkColors)) {
-    scenarios.push({ status, mode: 'dark', accent, bg: bgLightDark });
-    scenarios.push({ status, mode: 'dark', accent, bg: bgElevatedLightDark });
-  }
+  it('badge status colours match between main site and template', () => {
+    const mainLightColors = main.extractStatusColorsLight();
+    const templateLightColors = template.extractStatusColorsLight();
+    const mainDarkColors = main.extractStatusColorsDark();
+    const templateDarkColors = template.extractStatusColorsDark();
+
+    for (const [status, accent] of Object.entries(mainLightColors)) {
+      expect(templateLightColors[status]).toBe(accent);
+    }
+    for (const [status, accent] of Object.entries(mainDarkColors)) {
+      expect(templateDarkColors[status]).toBe(accent);
+    }
+  });
 
   // Check text (accent) on badge-background (10% tint).
   it.each(scenarios)(
-    '$status ($mode) accent $accent on tint over $bg ≥ 4.5:1',
-    ({ status, mode, accent, bg }) => {
+    '$label — $status ($mode) accent $accent on tint over $bg ≥ 4.5:1',
+    ({ accent, bg }) => {
       const tint = mixTint(accent, 10, bg);
       const ratio = contrastRatio(accent, tint);
       expect(ratio).toBeGreaterThanOrEqual(4.5);
