@@ -245,14 +245,15 @@ export async function checkDist({ dist, projectsDir, strict = false }) {
     const lang = html.match(/<html lang="([a-z]+)"/)?.[1];
     const expected = rel.startsWith('de/') ? 'de' : 'en';
     if (lang !== expected) errors.push(`${rel}: <html lang="${lang}">, erwartet "${expected}"`);
-    if (!html.includes('noindex')) {
+    const isNoindex = /<meta\s+name="robots"\s+content="[^"]*noindex[^"]*"\s*>/i.test(html);
+    if (!isNoindex) {
       for (const want of ['en', 'de']) {
         if (!html.includes(`hreflang="${want}"`)) errors.push(`${rel}: hreflang="${want}" fehlt`);
       }
     }
   }
 
-  // 3b. Metadaten: genau ein <title>, genau eine meta description, canonical beginnt mit SITE
+  // 3b. Metadaten: genau ein <title>, genau eine meta description, canonical = exakte eigene URL
   for (const file of htmlFiles) {
     const rel = relative(DIST, file);
     const html = await readFile(file, 'utf8');
@@ -263,16 +264,36 @@ export async function checkDist({ dist, projectsDir, strict = false }) {
     if (rel === '404.html') continue; // noindex, bewusst ohne canonical
     const canon = [...html.matchAll(/<link\b[^>]*\brel="canonical"[^>]*>/g)];
     const href = canon[0]?.[0].match(/\bhref="([^"]*)"/)?.[1];
-    if (canon.length !== 1 || !href?.startsWith(SITE)) errors.push(`${rel}: canonical fehlt/mehrfach oder beginnt nicht mit ${SITE} (${href ?? 'keiner'})`);
+    const pathname = rel === 'index.html' ? '/' : '/' + rel.replace(/\/index\.html$/, '/').replace(/\/$/, '/');
+    const expectedCanonical = SITE + (pathname === '/' ? '/' : pathname);
+    const actualCanonical = href || 'keiner';
+    if (canon.length !== 1 || href !== expectedCanonical) {
+      errors.push(`${rel}: canonical fehlt/mehrfach oder falsch (erwartet ${expectedCanonical}, gefunden ${actualCanonical})`);
+    }
   }
 
-  // 4. Sitemap-URLs existieren
+  // 4. Sitemap: URLs existieren UND jede indexierbare Seite ist gelistet
   const sitemap = await readFile(join(DIST, 'sitemap.xml'), 'utf8').catch(() => '');
+  const sitemapLocs = new Set();
   for (const [, loc] of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
     if (!loc.startsWith(SITE + '/')) errors.push(`sitemap: fremde URL ${loc}`);
     else {
+      sitemapLocs.add(loc);
       const problem = await checkLink(loc);
       if (problem) errors.push(`sitemap: ${problem === 'toter Link' ? 'Seite fehlt' : problem} ${loc}`);
+    }
+  }
+  // Reverse check: every indexable HTML page must have a <loc> in the sitemap.
+  for (const file of htmlFiles) {
+    const rel = relative(DIST, file);
+    if (rel === '404.html') continue;
+    const html = await readFile(file, 'utf8');
+    const isNoindex = /<meta\s+name="robots"\s+content="[^"]*noindex[^"]*"\s*>/i.test(html);
+    if (isNoindex) continue;
+    const pathname = rel === 'index.html' ? '/' : '/' + rel.replace(/\/index\.html$/, '/').replace(/\/$/, '/');
+    const expectedUrl = SITE + (pathname === '/' ? '/' : pathname);
+    if (!sitemapLocs.has(expectedUrl)) {
+      errors.push(`sitemap: Seite fehlt: ${expectedUrl} (in ${rel})`);
     }
   }
 

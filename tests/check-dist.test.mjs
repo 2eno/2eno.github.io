@@ -23,7 +23,7 @@ const base = {
   CNAME: '2eno.dev\n',
   '.nojekyll': '',
   '.well-known/assetlinks.json': JSON.stringify([{ target: { package_name: 'a.b', sha256_cert_fingerprints: [FP] } }]),
-  'sitemap.xml': `<urlset><url><loc>${SITE}/</loc></url></urlset>`,
+  'sitemap.xml': `<urlset><url><loc>${SITE}/</loc></url><url><loc>${SITE}/de/</loc></url></urlset>`,
   'robots.txt': 'User-agent: *\n',
   '404.html': page({ title: '404' }).replace('</head>', '<meta name="robots" content="noindex"></head>').replace(/<link rel="canonical"[^>]*>/, ''),
   'app-ads.txt': '# comment\nexample.com, pub-123, DIRECT, f08c47fec0942fa0\nCONTACT=a@b.c\n',
@@ -138,7 +138,7 @@ describe('checkDist', () => {
   it('reports malformed URLs with their file and keeps checking', async () => {
     const r = await make({
       'index.html': page({ extra: `<a href="/foo%/">a</a><a href="#%zz">b</a><a href="${SITE}:x/">c</a><a href="/missing/">d</a>` }),
-      'sitemap.xml': `<urlset><url><loc>${SITE}/bar%/</loc></url></urlset>`,
+      'sitemap.xml': `<urlset><url><loc>${SITE}/</loc></url><url><loc>${SITE}/de/</loc></url><url><loc>${SITE}/bar%/</loc></url></urlset>`,
     });
     expect(r.errors).toEqual([
       'index.html: ungültige URL /foo%/',
@@ -250,6 +250,58 @@ describe('checkDist', () => {
         'a.css': `/* url(${ext}) */ @import "/b.css"; a{background:url(data:image/png;base64,AA==)} b{background:url("${SITE}/i.png")} c{background:url(../i.png)}`,
         ...html(`<link rel="me" href="https://example.com/@x"><p style="background:url('data:image/svg+xml,<svg/>')">x</p>`),
       });
+      expect(r.errors).toEqual([]);
+    });
+  });
+
+  describe('sitemap completeness', () => {
+    it('reports a page missing from the sitemap', async () => {
+      // Add a new page but don't add it to the sitemap
+      const r = await make({
+        'apps/index.html': page({ lang: 'en', path: '/apps/', title: 'Apps' }),
+        'sitemap.xml': `<urlset><url><loc>${SITE}/</loc></url><url><loc>${SITE}/de/</loc></url></urlset>`,
+      });
+      expect(r.errors).toContain(`sitemap: Seite fehlt: ${SITE}/apps/ (in apps/index.html)`);
+    });
+  });
+
+  describe('canonical accuracy', () => {
+    it('reports a canonical pointing to another page', async () => {
+      const r = await make({
+        'index.html': page({ extra: '', path: '/apps/' }), // canonical says /apps/ but file is index.html
+        'apps/index.html': page({ lang: 'en', path: '/apps/', title: 'Apps' }),
+        'sitemap.xml': `<urlset><url><loc>${SITE}/</loc></url><url><loc>${SITE}/de/</loc></url><url><loc>${SITE}/apps/</loc></url></urlset>`,
+      });
+      expect(r.errors).toEqual([`index.html: canonical fehlt/mehrfach oder falsch (erwartet ${SITE}/, gefunden ${SITE}/apps/)`]);
+    });
+
+    it('reports a canonical on a foreign host with the same prefix', async () => {
+      // page() would create a double-prefix URL, so we build the HTML manually.
+      const html = `<!doctype html><html lang="en"><head>
+<meta http-equiv="Content-Security-Policy" content="${CSP}">
+<title>Home</title><meta name="description" content="desc">
+<link rel="canonical" href="https://2eno.dev.example.org/">
+<link rel="alternate" hreflang="en" href="${SITE}/"><link rel="alternate" hreflang="de" href="${SITE}/de/">
+</head><body></body></html>`;
+      const r = await make({ 'index.html': html });
+      expect(r.errors).toEqual([`index.html: canonical fehlt/mehrfach oder falsch (erwartet ${SITE}/, gefunden https://2eno.dev.example.org/)`]);
+    });
+  });
+
+  describe('noindex detection', () => {
+    it('accepts body text containing the word noindex', async () => {
+      const r = await make({
+        'index.html': page({ extra: '<p>This page should not be indexed — noindex policy applies.</p>' }),
+      });
+      // Body text with "noindex" must not suppress the hreflang check.
+      // The page is valid, so errors should be empty.
+      expect(r.errors).toEqual([]);
+    });
+
+    it('exempts pages with a noindex meta tag from hreflang check', async () => {
+      const html = page({ extra: '' }).replace('</head>', '<meta name="robots" content="noindex"><meta name="robots" content="noindex">');
+      const r = await make({ 'index.html': html });
+      // noindex page should not be checked for hreflang
       expect(r.errors).toEqual([]);
     });
   });
