@@ -10,13 +10,15 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
-import { FINGERPRINT_RE, PACKAGE_NAME_RE } from './content-patterns';
+import { FINGERPRINT_RE, PACKAGE_NAME_RE, PROJECT_URL_RE, isNonBlankText } from './content-patterns';
 
 /** Sprachneutraler String oder { en, de } */
 const text = z.union([z.string(), z.object({ en: z.string(), de: z.string() })]);
 /** Wie `text`, aber nicht leer: Leere Rechtsangaben würden sonst ohne [Platzhalter] veröffentlicht. */
 const nonEmpty = z.string().trim().min(1);
 const legalText = z.union([nonEmpty, z.object({ en: nonEmpty, de: nonEmpty })]);
+/** Text, der mindestens ein sichtbares Zeichen enthalten muss */
+const nonBlankText = text.refine(isNonBlankText, 'Erwartet einen nicht-leeren Text.');
 /** Absätze für längere Texte (Inline-Markdown: **fett**, `code`, [Link](url)) */
 const paragraphs = z.object({ en: z.array(z.string()), de: z.array(z.string()) });
 
@@ -77,7 +79,7 @@ const apps = defineCollection({
           z.object({
             src: image(),
             /** Pflicht: beschreibender Alt-Text (Barrierefreiheit) */
-            alt: text,
+            alt: nonBlankText,
           }),
         )
         .default([]),
@@ -144,7 +146,7 @@ const projects = defineCollection({
       name: text,
       description: text,
       /** Ziel der Karte: Landingpage (z. B. /<reponame>/) oder Repo-URL */
-      url: z.string(),
+      url: z.string().regex(PROJECT_URL_RE, 'URL muss mit https:// beginnen oder ein site-relativer Pfad wie /repo/ sein.'),
       repo: z.url().optional(),
       /** Hauptsprache, z. B. „Kotlin“ (farbiger Punkt wie auf GitHub) */
       language: z.string().optional(),
@@ -152,7 +154,7 @@ const projects = defineCollection({
       category: z.enum(['Android', 'Modding', 'Hardware', 'Smart Home', 'CLI', 'Web']),
       /** Optionales Vorschaubild */
       image: image().optional(),
-      imageAlt: text.optional(),
+      imageAlt: nonBlankText.optional(),
       tags: z.array(text).default([]),
       /** Größere Karte auf der Startseite */
       featured: z.boolean().default(false),
