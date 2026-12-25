@@ -1,7 +1,8 @@
 // Prüft den Build-Output in dist/:
 //  - Pflichtdateien vorhanden (CNAME, .well-known/assetlinks.json, sitemap.xml, robots.txt, 404.html)
 //  - CNAME-Inhalt korrekt, assetlinks.json ist gültiges JSON
-//  - alle internen Links/Bilder (href/src/srcset) zeigen auf existierende Dateien
+//  - alle internen Links/Bilder (href/src/srcset) zeigen auf existierende Dateien,
+//    Anker (#id) auf existierende ids; fehlerhafte URLs werden gemeldet
 //  - alle URLs in der sitemap.xml existieren
 //  - app-ads.txt gültig, keine Platzhalter-Fingerprints, title/description/canonical je Seite
 //  - keine externen Ressourcen (Skripte, Styles, Fonts, Bilder) eingebunden
@@ -50,13 +51,43 @@ export async function checkDist({ dist, projectsDir, strict = false }) {
     if (m) externalProjectPaths.add(m[1]);
   }
 
-  /** Löst einen site-internen Pfad auf eine Datei in dist/ auf (Verzeichnis → index.html). */
-  async function resolvesToFile(pathname) {
-    const clean = decodeURIComponent(pathname.split('#')[0].split('?')[0]);
-    const target = join(DIST, clean);
-    if (clean.endsWith('/')) return exists(join(target, 'index.html'));
-    if (await exists(target)) return (await stat(target)).isFile() || exists(join(target, 'index.html'));
-    return false;
+  /** Löst einen site-internen Pfad auf eine Datei in dist/ auf (Verzeichnis → index.html), sonst null. */
+  async function resolveFile(pathname) {
+    const target = join(DIST, decodeURIComponent(pathname));
+    const isFile = (p) => stat(p).then((s) => s.isFile(), () => false);
+    if (!pathname.endsWith('/') && (await isFile(target))) return target;
+    const index = join(target, 'index.html');
+    return (await isFile(index)) ? index : null;
+  }
+
+  const idCache = new Map();
+  /** Alle id-Attribute einer HTML-Datei (pro Datei gecacht). */
+  async function idsOf(file) {
+    if (!idCache.has(file)) {
+      const html = await readFile(file, 'utf8');
+      idCache.set(file, new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])));
+    }
+    return idCache.get(file);
+  }
+
+  /** Prüft einen internen Link (/pfad, #anker oder SITE-URL); liefert die Fehlerart oder null. */
+  async function checkLink(link, fromFile) {
+    try {
+      const url = link.startsWith(SITE) ? new URL(link) : null;
+      const local = url ? url.pathname + url.search + url.hash : link;
+      const [beforeHash, fragment = ''] = local.split(/#(.*)/s);
+      const pathname = beforeHash.split('?')[0];
+      if (externalProjectPaths.has(pathname)) return null;
+      const target = pathname ? await resolveFile(pathname) : fromFile;
+      if (!target) return 'toter Link';
+      const id = decodeURIComponent(fragment);
+      // „#“ und „#top“ springen laut HTML-Standard immer zum Seitenanfang
+      if (!id || id.toLowerCase() === 'top' || !target.endsWith('.html')) return null;
+      return (await idsOf(target)).has(id) ? null : 'Anker fehlt';
+    } catch (e) {
+      if (e instanceof URIError || e.code === 'ERR_INVALID_URL') return 'ungültige URL';
+      throw e;
+    }
   }
 
   // 1. Pflichtdateien
@@ -109,18 +140,16 @@ export async function checkDist({ dist, projectsDir, strict = false }) {
       const values = attr === 'srcset' ? raw.split(',').map((s) => s.trim().split(/\s+/)[0]) : [raw];
       for (const v of values) {
         if (attr === 'content' && !v.startsWith(SITE)) continue; // nur og:image/og:url etc.
-        let pathname;
-        if (v.startsWith(SITE)) pathname = new URL(v).pathname;
-        else if (v.startsWith('/') && !v.startsWith('//')) pathname = v;
-        else {
+        const internal = v.startsWith(SITE) || v.startsWith('#') || (v.startsWith('/') && !v.startsWith('//'));
+        if (!internal) {
           // externe Ressourcen (nicht Links) sind verboten
           if (/^(https?:)?\/\//.test(v) && attr !== 'href') {
             errors.push(`${relative(DIST, file)}: externe Ressource ${v}`);
           }
           continue;
         }
-        if (externalProjectPaths.has(pathname)) continue;
-        if (!(await resolvesToFile(pathname))) errors.push(`${relative(DIST, file)}: toter Link ${v}`);
+        const problem = await checkLink(v, file);
+        if (problem) errors.push(`${relative(DIST, file)}: ${problem} ${v}`);
       }
     }
     // Externe Stylesheets/Skripte/Fonts über <link href>
@@ -165,7 +194,10 @@ export async function checkDist({ dist, projectsDir, strict = false }) {
   const sitemap = await readFile(join(DIST, 'sitemap.xml'), 'utf8').catch(() => '');
   for (const [, loc] of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
     if (!loc.startsWith(SITE + '/')) errors.push(`sitemap: fremde URL ${loc}`);
-    else if (!(await resolvesToFile(new URL(loc).pathname))) errors.push(`sitemap: Seite fehlt ${loc}`);
+    else {
+      const problem = await checkLink(loc);
+      if (problem) errors.push(`sitemap: ${problem === 'toter Link' ? 'Seite fehlt' : problem} ${loc}`);
+    }
   }
 
   // 5. Unfilled [PLACEHOLDER] values (imprint/privacy) → warning; error with --strict / CHECK_STRICT_PLACEHOLDERS=1

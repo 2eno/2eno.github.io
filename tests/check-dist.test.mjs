@@ -96,10 +96,55 @@ describe('checkDist', () => {
   it('skips links to external project paths from content files', async () => {
     const projects = await mkdtemp(join(tmpdir(), 'check-dist-projects-'));
     await writeFile(join(projects, 'x.md'), "---\nurl: '/other-repo/'\n---\n");
-    await make({ 'index.html': page({ extra: '<a href="/other-repo/">p</a>' }) });
+    await make({ 'index.html': page({ extra: '<a href="/other-repo/">p</a><a href="/other-repo/#features">f</a>' }) });
     const r = await checkDist({ dist: dir, projectsDir: projects });
     await rm(projects, { recursive: true, force: true });
     expect(r.errors).toEqual([]);
+  });
+
+  it('accepts valid same-page anchors, the empty fragment and #top', async () => {
+    const extra = '<a href="#main">a</a><a href="#">b</a><a href="#top">c</a><a href="#%C3%BCber">d</a><main id="main"></main><p id="über"></p>';
+    const r = await make({ 'index.html': page({ extra }) });
+    expect(r.errors).toEqual([]);
+  });
+
+  it('reports a missing same-page anchor', async () => {
+    const r = await make({ 'index.html': page({ extra: '<a href="#gone">x</a><main id="main" data-id="gone"></main>' }) });
+    expect(r.errors).toEqual(['index.html: Anker fehlt #gone']);
+  });
+
+  it('accepts valid anchors on another page', async () => {
+    const r = await make({
+      'index.html': page({ extra: `<a href="/de/#projects">a</a><a href="/de/?q=1#projects">b</a><a href="${SITE}/de/#projects">c</a>` }),
+      'de/index.html': page({ lang: 'de', path: '/de/', extra: '<section id="projects"></section>' }),
+    });
+    expect(r.errors).toEqual([]);
+  });
+
+  it('reports missing anchors on another page', async () => {
+    const r = await make({
+      'index.html': page({ extra: `<a href="/de/#projects">a</a><a href="${SITE}/de/#projects">b</a><section id="projects"></section>` }),
+    });
+    expect(r.errors).toEqual(['index.html: Anker fehlt /de/#projects', `index.html: Anker fehlt ${SITE}/de/#projects`]);
+  });
+
+  it('does not check fragments of non-HTML files', async () => {
+    const r = await make({ 'index.html': page({ extra: '<img src="/icons.svg#star">' }), 'icons.svg': '<svg></svg>' });
+    expect(r.errors).toEqual([]);
+  });
+
+  it('reports malformed URLs with their file and keeps checking', async () => {
+    const r = await make({
+      'index.html': page({ extra: `<a href="/foo%/">a</a><a href="#%zz">b</a><a href="${SITE}:x/">c</a><a href="/missing/">d</a>` }),
+      'sitemap.xml': `<urlset><url><loc>${SITE}/bar%/</loc></url></urlset>`,
+    });
+    expect(r.errors).toEqual([
+      'index.html: ungültige URL /foo%/',
+      'index.html: ungültige URL #%zz',
+      `index.html: ungültige URL ${SITE}:x/`,
+      'index.html: toter Link /missing/',
+      `sitemap: ungültige URL ${SITE}/bar%/`,
+    ]);
   });
 
   it('reports external resources but allows external hyperlinks', async () => {
