@@ -13,7 +13,6 @@
     "test:scripts": "node --test 'scripts/*.test.mjs'",
     "test": "npm run test:unit && npm run test:scripts",
     "check:dist": "node scripts/check-dist.mjs",
-    "test": "vitest run",
     "images": "node scripts/generate-static-images.mjs"
   },
   "engines": {
