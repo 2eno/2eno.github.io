@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { checkDist } from '../scripts/check-dist.mjs';
@@ -7,10 +7,12 @@ import { checkDist } from '../scripts/check-dist.mjs';
 const FP = Array.from({ length: 32 }, () => 'AB').join(':');
 const SITE = 'https://2eno.dev';
 
+const CSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'";
+
 const page = (o = {}) => {
-  const { lang = 'en', path = '/', extra = '', csp = true, title = 'Home' } = o;
+  const { lang = 'en', path = '/', extra = '', csp = CSP, title = 'Home' } = o;
   return `<!doctype html><html lang="${lang}"><head>
-${csp ? `<meta http-equiv="Content-Security-Policy" content="default-src 'self'">` : ''}
+${csp ? `<meta http-equiv="Content-Security-Policy" content="${csp}">` : ''}
 <title>${title}</title><meta name="description" content="desc">
 <link rel="canonical" href="${SITE}${path}">
 <link rel="alternate" hreflang="en" href="${SITE}/"><link rel="alternate" hreflang="de" href="${SITE}/de/">
@@ -163,7 +165,39 @@ describe('checkDist', () => {
   });
 
   it('reports a missing CSP meta tag', async () => {
-    const r = await make({ 'index.html': page({ csp: false }) });
+    const r = await make({ 'index.html': page({ csp: null }) });
+    expect(r.errors).toEqual(['index.html: CSP-Meta fehlt']);
+  });
+
+  it('accepts the policy currently defined in BaseLayout.astro', async () => {
+    const layout = await readFile(new URL('../src/layouts/BaseLayout.astro', import.meta.url), 'utf8');
+    const csp = layout.match(/const csp = "([^"]+)";/)?.[1];
+    expect(csp).toBeTruthy();
+    const r = await make({ 'index.html': page({ csp }) });
+    expect(r.errors).toEqual([]);
+  });
+
+  it('ignores directive order, source order, whitespace and a trailing semicolon', async () => {
+    const csp = "form-action 'none';base-uri 'none'; script-src 'self';  style-src 'unsafe-inline' 'self'; img-src data: 'self'; default-src 'self';";
+    const r = await make({ 'index.html': page({ csp }) });
+    expect(r.errors).toEqual([]);
+  });
+
+  it.each([
+    ['an external script-src', CSP.replace("script-src 'self'", 'script-src *'), "CSP-Direktive script-src geändert: „*“, erwartet „'self'“"],
+    ["'unsafe-inline' in script-src", CSP.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'"), "CSP-Direktive script-src geändert: „'self' 'unsafe-inline'“, erwartet „'self'“"],
+    ['a missing base-uri', CSP.replace("base-uri 'none'; ", ''), "CSP-Direktive base-uri fehlt, erwartet „'none'“"],
+    ['an additional directive', `${CSP}; script-src-elem *`, 'CSP-Direktive script-src-elem unerwartet: „*“'],
+    // Browsers use the first occurrence and ignore later ones.
+    ['a duplicate directive', `script-src *; ${CSP}`, 'CSP-Direktive script-src mehrfach vorhanden'],
+  ])('reports a CSP with %s', async (_name, csp, message) => {
+    const r = await make({ 'de/index.html': page({ lang: 'de', path: '/de/', csp }) });
+    expect(r.errors).toContain(`de/index.html: ${message}`);
+  });
+
+  it('does not count a commented-out CSP meta tag', async () => {
+    const html = page().replace(/<meta http-equiv[^>]*>/, '<!-- $& -->');
+    const r = await make({ 'index.html': html });
     expect(r.errors).toEqual(['index.html: CSP-Meta fehlt']);
   });
 

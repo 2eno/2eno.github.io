@@ -5,6 +5,7 @@
 //    Anker (#id) auf existierende ids; fehlerhafte URLs werden gemeldet
 //  - alle URLs in der sitemap.xml existieren
 //  - app-ads.txt gültig, keine Platzhalter-Fingerprints, title/description/canonical je Seite
+//  - Content-Security-Policy je Seite entspricht exakt der erwarteten Policy
 //  - keine externen Ressourcen (Skripte, Styles, Fonts, Bilder) eingebunden
 // Aufruf: npm run check:dist   (nach npm run build)
 import { readFile, readdir, stat } from 'node:fs/promises';
@@ -13,6 +14,41 @@ import { fileURLToPath } from 'node:url';
 import { findPlaceholders } from './placeholders.mjs';
 
 const SITE = 'https://2eno.dev';
+
+// Bewusst eine eigenständige Kopie der Policy aus src/layouts/BaseLayout.astro (nicht importieren):
+// Wer die CSP dort lockert, muss sie hier ein zweites Mal ausdrücklich ändern.
+const EXPECTED_CSP = new Map([
+  ['default-src', "'self'"],
+  ['img-src', "'self' data:"],
+  ['style-src', "'self' 'unsafe-inline'"],
+  ['script-src', "'self'"],
+  ['base-uri', "'none'"],
+  ['form-action', "'none'"],
+]);
+
+/** Vergleicht eine CSP mit EXPECTED_CSP; die Reihenfolge von Direktiven und Quellen ist egal. */
+function cspProblems(policy) {
+  const problems = [];
+  const actual = new Map();
+  for (const part of policy.split(';')) {
+    const [rawName, ...sources] = part.trim().split(/\s+/);
+    if (!rawName) continue;
+    const name = rawName.toLowerCase();
+    // Browser werten nur das erste Vorkommen einer Direktive aus.
+    if (actual.has(name)) problems.push(`CSP-Direktive ${name} mehrfach vorhanden`);
+    else actual.set(name, sources.join(' '));
+  }
+  const normalize = (sources) => [...new Set(sources.split(' '))].sort().join(' ');
+  for (const [name, want] of EXPECTED_CSP) {
+    const got = actual.get(name);
+    if (got === undefined) problems.push(`CSP-Direktive ${name} fehlt, erwartet „${want}“`);
+    else if (normalize(got) !== normalize(want)) problems.push(`CSP-Direktive ${name} geändert: „${got}“, erwartet „${want}“`);
+  }
+  for (const [name, got] of actual) {
+    if (!EXPECTED_CSP.has(name)) problems.push(`CSP-Direktive ${name} unerwartet: „${got}“`);
+  }
+  return problems;
+}
 
 async function exists(p) {
   try {
@@ -160,11 +196,13 @@ export async function checkDist({ dist, projectsDir, strict = false }) {
     }
   }
 
-  // 3. Sprachen: <html lang> passt zum Pfad, jede Seite hat ihr Gegenstück in der anderen Sprache
+  // 3. CSP und Sprachen: CSP-Meta entspricht EXPECTED_CSP, <html lang> passt zum Pfad, jede Seite hat ihr Gegenstück in der anderen Sprache
   for (const file of htmlFiles) {
     const rel = relative(DIST, file);
     const html = await readFile(file, 'utf8');
-    if (!/<meta http-equiv="Content-Security-Policy" content="[^"]*default-src 'self'/.test(html)) errors.push(`${rel}: CSP-Meta fehlt`);
+    const policies = [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<meta http-equiv="Content-Security-Policy" content="([^"]*)"/g)];
+    if (!policies.length) errors.push(`${rel}: CSP-Meta fehlt`);
+    for (const [, policy] of policies) errors.push(...cspProblems(policy).map((p) => `${rel}: ${p}`));
     if (rel === '404.html') continue;
     const lang = html.match(/<html lang="([a-z]+)"/)?.[1];
     const expected = rel.startsWith('de/') ? 'de' : 'en';
