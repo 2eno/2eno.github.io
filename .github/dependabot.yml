@@ -22,7 +22,8 @@ updates:
           - "@fontsource-variable/*"
     labels:
       - "dependencies"
-    commit-message-prefix: "chore(deps):"
+    commit-message:
+      prefix: "chore(deps)"
 
   # ── GitHub Actions ─────────────────────────────────────────
   - package-ecosystem: github-actions
@@ -32,6 +33,11 @@ updates:
       time: "06:00"
       timezone: Europe/Berlin
     open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns:
+          - "*"
     labels:
       - "dependencies"
-    commit-message-prefix: "chore(actions):"
+    commit-message:
+      prefix: "chore(actions)"
