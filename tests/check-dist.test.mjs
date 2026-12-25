@@ -215,6 +215,45 @@ describe('checkDist', () => {
     expect(r.errors.some((e) => e.includes('canonical'))).toBe(true);
   });
 
+  describe('external resources in CSS and <link> tags', () => {
+    const ext = 'https://cdn.example.com/x';
+    const html = (extra) => ({ 'index.html': page({ extra }) });
+    const cases = {
+      'url() in a CSS file': { 'a.css': `body{background:url(${ext})}` },
+      '@import in a CSS file': { 'a.css': `@import "${ext}";` },
+      '@import without whitespace (double-quoted)': { 'a.css': `@import"${ext}";` },
+      '@import without whitespace (single-quoted)': { 'a.css': `@import'${ext}';` },
+      'url() with inner whitespace (double-quoted)': { 'a.css': `a{background:url( "${ext}" )}` },
+      'url() with inner whitespace (single-quoted)': { 'a.css': `a{background:url('${ext}' )}` },
+      'url() with inner whitespace (bare)': { 'a.css': `a{background:url(${ext} )}` },
+      'bare url() containing a semicolon': { 'a.css': `@import url(${ext}?a;b);` },
+      '@import url() in a CSS file (double-quoted)': { 'a.css': `@import url("${ext}");` },
+      '@import url() in a CSS file (single-quoted)': { 'a.css': `@import url('${ext}');` },
+      '@import url() in a CSS file (bare)': { 'a.css': `@import url(${ext});` },
+      'url() in an inline style': html(`<p style="background:url(&quot;${ext}&quot;)">x</p>`),
+      'rel=icon': html(`<link rel="icon" href="${ext}">`),
+      'rel=dns-prefetch': html(`<link rel="dns-prefetch" href="//cdn.example.com/x">`),
+      'multi-value rel': html(`<link rel="shortcut icon" href="${ext}">`),
+      'url() in a <style> block': html(`<style>@font-face{src:url('${ext}')}</style>`),
+      '@import url() in a <style> block': html(`<style>@import url("${ext}");</style>`),
+      'alternate stylesheet': html(`<link rel="alternate stylesheet" href="${ext}">`),
+    };
+
+    it.each(Object.entries(cases))('reports external %s', async (_name, files) => {
+      const r = await make(files);
+      expect(r.errors).toHaveLength(1);
+      expect(r.errors[0]).toContain('cdn.example.com/x');
+    });
+
+    it('allows navigational links, data: and same-origin URLs', async () => {
+      const r = await make({
+        'a.css': `/* url(${ext}) */ @import "/b.css"; a{background:url(data:image/png;base64,AA==)} b{background:url("${SITE}/i.png")} c{background:url(../i.png)}`,
+        ...html(`<link rel="me" href="https://example.com/@x"><p style="background:url('data:image/svg+xml,<svg/>')">x</p>`),
+      });
+      expect(r.errors).toEqual([]);
+    });
+  });
+
   describe('unfilled placeholders', () => {
     const ph = { 'index.html': page({ extra: '<mark class="placeholder">[E-MAIL-ADRESSE]</mark>' }) };
 
