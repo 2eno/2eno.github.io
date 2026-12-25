@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FINGERPRINT_RE, PACKAGE_NAME_RE, PROJECT_URL_RE } from '../src/content-patterns';
-import { z } from 'zod';
+import { FINGERPRINT_RE, PACKAGE_NAME_RE, PROJECT_URL_RE, isNonBlankText } from '../src/content-patterns';
+import { z } from 'astro/zod';
 
 const validFp = Array.from({ length: 32 }, (_, i) => i.toString(16).padStart(2, '0').toUpperCase()).join(':');
 
@@ -39,6 +39,18 @@ describe('PROJECT_URL_RE', () => {
   it('lehnt protocol-relative URLs ab', () => {
     expect(PROJECT_URL_RE.test('//host')).toBe(false);
   });
+  it('lehnt backslash-relative URLs ab', () => {
+    expect(PROJECT_URL_RE.test('\\/evil.com')).toBe(false);
+  });
+  it('lehnt tab nach erstem Slash ab', () => {
+    expect(PROJECT_URL_RE.test('/\t/evil.com')).toBe(false);
+  });
+  it('lehnt http://-URLs ab (nur https erlaubt)', () => {
+    expect(PROJECT_URL_RE.test('http://example.com')).toBe(false);
+  });
+  it('lehnt URLs mit Leerzeichen ab', () => {
+    expect(PROJECT_URL_RE.test('https://example.com/hello world')).toBe(false);
+  });
   it('akzeptiert https://-URLs', () => {
     expect(PROJECT_URL_RE.test('https://example.com')).toBe(true);
     expect(PROJECT_URL_RE.test('https://github.com/2eno/test')).toBe(true);
@@ -50,12 +62,11 @@ describe('PROJECT_URL_RE', () => {
   });
 });
 
-describe('nonBlankText (schema-level)', () => {
+describe('nonBlankText (via isNonBlankText predicate)', () => {
+  // The predicate is reused by the schema in content.config.ts.
+  // We test the predicate directly (no astro:content dependency).
   const text = z.union([z.string(), z.object({ en: z.string(), de: z.string() })]);
-  const nonBlankText = text.refine(
-    v => (typeof v === 'string' ? v.trim().length > 0 : v.en.trim().length > 0 && v.de.trim().length > 0),
-    'Erwartet einen nicht-leeren Text.',
-  );
+  const nonBlankText = text.refine(isNonBlankText, 'Erwartet einen nicht-leeren Text.');
 
   // string form
   it('lehnt leeren String ab', () => {

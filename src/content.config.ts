@@ -10,7 +10,7 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
-import { FINGERPRINT_RE, PACKAGE_NAME_RE, PROJECT_URL_RE } from './content-patterns';
+import { FINGERPRINT_RE, PACKAGE_NAME_RE, PROJECT_URL_RE, isNonBlankText } from './content-patterns';
 
 /** Sprachneutraler String oder { en, de } */
 const text = z.union([z.string(), z.object({ en: z.string(), de: z.string() })]);
@@ -18,10 +18,7 @@ const text = z.union([z.string(), z.object({ en: z.string(), de: z.string() })])
 const nonEmpty = z.string().trim().min(1);
 const legalText = z.union([nonEmpty, z.object({ en: nonEmpty, de: nonEmpty })]);
 /** Text, der mindestens ein sichtbares Zeichen enthalten muss */
-const nonBlankText = text.refine(
-  v => (typeof v === 'string' ? v.trim().length > 0 : v.en.trim().length > 0 && v.de.trim().length > 0),
-  'Erwartet einen nicht-leeren Text.',
-);
+const nonBlankText = text.refine(isNonBlankText, 'Erwartet einen nicht-leeren Text.');
 /** Absätze für längere Texte (Inline-Markdown: **fett**, `code`, [Link](url)) */
 const paragraphs = z.object({ en: z.array(z.string()), de: z.array(z.string()) });
 
@@ -149,7 +146,7 @@ const projects = defineCollection({
       name: text,
       description: text,
       /** Ziel der Karte: Landingpage (z. B. /<reponame>/) oder Repo-URL */
-      url: z.string().regex(PROJECT_URL_RE, 'URL muss mit https:// beginnen oder ein / sein.'),
+      url: z.string().regex(PROJECT_URL_RE, 'URL muss mit https:// beginnen oder ein site-relativer Pfad wie /repo/ sein.'),
       repo: z.url().optional(),
       /** Hauptsprache, z. B. „Kotlin“ (farbiger Punkt wie auf GitHub) */
       language: z.string().optional(),
