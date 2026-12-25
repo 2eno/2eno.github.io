@@ -11,6 +11,7 @@ Voraussetzung: Node.js ≥ 22.23.4 (siehe `.nvmrc`).
 ```bash
 npm install
 npm run dev          # Dev-Server auf http://localhost:4321
+npm test             # Unit-Tests (Vitest)
 npm run build        # astro check + statischer Build nach dist/
 npm run check:dist   # prüft dist/: Pflichtdateien, interne Links, Sitemap, keine externen Ressourcen, warnt vor unausgefüllten `[PLATZHALTER]`-Werten
 npm run preview      # gebauten Stand lokal ansehen

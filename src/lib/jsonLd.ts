@@ -1,21 +1,14 @@
 /**
- * Sichert JSON-LD gegen HTML-Injection, wenn es per set:html
- * in ein <script>-Tag eingefügt wird.
+ * Serialisiert JSON-LD für die Ausgabe per set:html in einem <script>-Tag.
  *
- * JSON.stringify() liefert kein HTML-sicheres Ergebnis,
- * wenn ein Stringwert die Sequenz </script> oder HTML-Kommentare
- * enthält. Diese Funktion ersetzt <, > und & in allen
- * JSON-Zeichenketten-Werten.
+ * Der Inhalt von <script> ist Rohtext: `</script>` oder `<!--` in einem Wert
+ * würde ausbrechen, HTML-Entities würden dagegen nicht dekodiert. Deshalb
+ * werden <, > und & erst nach dem Serialisieren als JSON-Unicode-Escapes
+ * geschrieben. JSON.parse() liefert unverändert die Originalwerte.
  */
-export function safeJsonLd(obj: unknown): string {
-  const replacer = (_key: string, value: unknown): unknown => {
-    if (typeof value === 'string') {
-      return value
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-    }
-    return value;
-  };
-  return JSON.stringify(obj, replacer);
+export function safeJsonLd(data: object): string {
+  return JSON.stringify(data)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026');
 }
