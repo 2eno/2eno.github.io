@@ -19,11 +19,21 @@ ${csp ? `<meta http-equiv="Content-Security-Policy" content="${csp}">` : ''}
 </head><body>${extra}</body></html>`;
 };
 
+/** Seite ohne hreflang-Links – für Tests, die das Fehlen prüfen müssen. */
+const nohreflangPage = (o = {}) => {
+  const { lang = 'en', path = '/', extra = '', csp = CSP, title = 'Home' } = o;
+  return `<!doctype html><html lang="${lang}"><head>
+${csp ? `<meta http-equiv="Content-Security-Policy" content="${csp}">` : ''}
+<title>${title}</title><meta name="description" content="desc">
+<link rel="canonical" href="${SITE}${path}">
+</head><body>${extra}</body></html>`;
+};
+
 const base = {
   CNAME: '2eno.dev\n',
   '.nojekyll': '',
   '.well-known/assetlinks.json': JSON.stringify([{ target: { package_name: 'a.b', sha256_cert_fingerprints: [FP] } }]),
-  'sitemap.xml': `<urlset><url><loc>${SITE}/</loc></url></urlset>`,
+  'sitemap.xml': `<urlset><url><loc>${SITE}/</loc></url><url><loc>${SITE}/de/</loc></url></urlset>`,
   'robots.txt': 'User-agent: *\n',
   '404.html': page({ title: '404' }).replace('</head>', '<meta name="robots" content="noindex"></head>').replace(/<link rel="canonical"[^>]*>/, ''),
   'app-ads.txt': '# comment\nexample.com, pub-123, DIRECT, f08c47fec0942fa0\nCONTACT=a@b.c\n',
@@ -138,7 +148,7 @@ describe('checkDist', () => {
   it('reports malformed URLs with their file and keeps checking', async () => {
     const r = await make({
       'index.html': page({ extra: `<a href="/foo%/">a</a><a href="#%zz">b</a><a href="${SITE}:x/">c</a><a href="/missing/">d</a>` }),
-      'sitemap.xml': `<urlset><url><loc>${SITE}/bar%/</loc></url></urlset>`,
+      'sitemap.xml': `<urlset><url><loc>${SITE}/</loc></url><url><loc>${SITE}/de/</loc></url><url><loc>${SITE}/bar%/</loc></url></urlset>`,
     });
     expect(r.errors).toEqual([
       'index.html: ungültige URL /foo%/',
@@ -250,6 +260,104 @@ describe('checkDist', () => {
         'a.css': `/* url(${ext}) */ @import "/b.css"; a{background:url(data:image/png;base64,AA==)} b{background:url("${SITE}/i.png")} c{background:url(../i.png)}`,
         ...html(`<link rel="me" href="https://example.com/@x"><p style="background:url('data:image/svg+xml,<svg/>')">x</p>`),
       });
+      expect(r.errors).toEqual([]);
+    });
+  });
+
+  describe('sitemap completeness', () => {
+    it('reports a page missing from the sitemap', async () => {
+      // Add a new page but don't add it to the sitemap
+      const r = await make({
+        'apps/index.html': page({ lang: 'en', path: '/apps/', title: 'Apps' }),
+        'sitemap.xml': `<urlset><url><loc>${SITE}/</loc></url><url><loc>${SITE}/de/</loc></url></urlset>`,
+      });
+      expect(r.errors).toContain(`sitemap: Seite fehlt: ${SITE}/apps/ (in apps/index.html)`);
+    });
+
+    it('reports a page listed more than once in the sitemap', async () => {
+      const r = await make({
+        'sitemap.xml': `<urlset><url><loc>${SITE}/</loc></url><url><loc>${SITE}/</loc></url><url><loc>${SITE}/de/</loc></url></urlset>`,
+      });
+      expect(r.errors).toEqual([`sitemap: Seite mehrfach gelistet: ${SITE}/ (in index.html)`]);
+    });
+
+    it('exempts a noindex page from the reverse sitemap check', async () => {
+      // A noindex page not in sitemap.xml must NOT be flagged by the reverse check.
+      // Uses a non-404 filename to prove the isNoindex check (not a filename
+      // whitelist) is what causes the exemption.
+      const r = await make({
+        'private.html': page({ extra: '', title: 'Private' }).replace('</head>', '<meta name="robots" content="noindex">').replace(/<link rel="canonical"[^>]*>/, ''),
+        'sitemap.xml': `<urlset><url><loc>${SITE}/</loc></url><url><loc>${SITE}/de/</loc></url></urlset>`,
+      });
+      expect(r.errors).toEqual([]);
+    });
+  });
+
+  describe('canonical accuracy', () => {
+    it('expects a non-index HTML file under its file name', async () => {
+      const r = await make({
+        'foo.html': page({ path: '/foo.html', title: 'Foo' }),
+        'sitemap.xml': `<urlset><url><loc>${SITE}/</loc></url><url><loc>${SITE}/de/</loc></url><url><loc>${SITE}/foo.html</loc></url></urlset>`,
+      });
+      expect(r.errors).toEqual([]);
+    });
+
+    it('reports a canonical pointing to another page', async () => {
+      const r = await make({
+        'index.html': page({ extra: '', path: '/apps/' }), // canonical says /apps/ but file is index.html
+        'apps/index.html': page({ lang: 'en', path: '/apps/', title: 'Apps' }),
+        'sitemap.xml': `<urlset><url><loc>${SITE}/</loc></url><url><loc>${SITE}/de/</loc></url><url><loc>${SITE}/apps/</loc></url></urlset>`,
+      });
+      expect(r.errors).toEqual([`index.html: canonical fehlt/mehrfach oder falsch (erwartet ${SITE}/, gefunden ${SITE}/apps/)`]);
+    });
+
+    it('reports a canonical on a foreign host with the same prefix', async () => {
+      // page() would create a double-prefix URL, so we build the HTML manually.
+      const html = `<!doctype html><html lang="en"><head>
+<meta http-equiv="Content-Security-Policy" content="${CSP}">
+<title>Home</title><meta name="description" content="desc">
+<link rel="canonical" href="https://2eno.dev.example.org/">
+<link rel="alternate" hreflang="en" href="${SITE}/"><link rel="alternate" hreflang="de" href="${SITE}/de/">
+</head><body></body></html>`;
+      const r = await make({ 'index.html': html });
+      expect(r.errors).toEqual([`index.html: canonical fehlt/mehrfach oder falsch (erwartet ${SITE}/, gefunden https://2eno.dev.example.org/)`]);
+    });
+  });
+
+  describe('noindex detection', () => {
+    it.each([
+      '<meta name="robots" content="noindex" />',
+      '<meta content="noindex, follow" name="robots">',
+    ])('recognises %s', async (meta) => {
+      const r = await make({ 'index.html': nohreflangPage().replace('</head>', `${meta}</head>`) });
+      expect(r.errors).toEqual([]);
+    });
+
+    it('reports missing hreflang and sitemap even when body text contains "noindex"', async () => {
+      // Page has "noindex" only in body text (no meta tag), is missing hreflang,
+      // and is absent from the sitemap. Without the fix the reverse sitemap check
+      // would wrongly skip it (matching "noindex" in body text).
+      // Uses nohreflangPage so the page lacks hreflang links, ensuring the test
+      // asserts that validation errors ARE still reported.
+      const sitemap = `<urlset><url><loc>${SITE}/de/</loc></url></urlset>`;
+      const r = await make({
+        'index.html': nohreflangPage({ extra: '<p>This page uses a noindex policy.</p>' }),
+        'sitemap.xml': sitemap,
+      });
+      // Body text "noindex" must NOT suppress any validation.
+      expect(r.errors).toContain('index.html: hreflang="en" fehlt');
+      expect(r.errors).toContain('index.html: hreflang="de" fehlt');
+      expect(r.errors).toContain(`sitemap: Seite fehlt: ${SITE}/ (in index.html)`);
+    });
+
+    it('exempts pages with a noindex meta tag from hreflang check', async () => {
+      // nohreflangPage has no hreflang links. Without the noindex exemption the
+      // hreflang check would report errors, so this test proves the exemption
+      // is what allows it to pass.
+      const html = nohreflangPage()
+        .replace('</head>', '<meta name="robots" content="noindex">');
+      const r = await make({ 'index.html': html });
+      // noindex page should not be checked for hreflang
       expect(r.errors).toEqual([]);
     });
   });
