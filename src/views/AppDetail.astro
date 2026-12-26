@@ -177,7 +177,14 @@ const fill = (key: 'app.features.title' | 'app.about.title') => t(lang, key).rep
 
 <style>
   .app-page {
+    /* Dark mode (default): 80 % app colour keeps the accent vibrant on dark backgrounds. */
     --accent: color-mix(in srgb, var(--app) 80%, var(--text));
+  }
+  @media (prefers-color-scheme: light) {
+    .app-page {
+      /* Light mode: more --text to push pale accents above WCAG AA 4.5 : 1 on --bg / --bg-elevated */
+      --accent: color-mix(in srgb, var(--app) 55%, var(--text));
+    }
   }
   .hero {
     position: relative;
