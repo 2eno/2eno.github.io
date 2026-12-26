@@ -19,6 +19,16 @@ ${csp ? `<meta http-equiv="Content-Security-Policy" content="${csp}">` : ''}
 </head><body>${extra}</body></html>`;
 };
 
+/** Seite ohne hreflang-Links – für Tests, die das Fehlen prüfen müssen. */
+const nohreflangPage = (o = {}) => {
+  const { lang = 'en', path = '/', extra = '', csp = CSP, title = 'Home' } = o;
+  return `<!doctype html><html lang="${lang}"><head>
+${csp ? `<meta http-equiv="Content-Security-Policy" content="${csp}">` : ''}
+<title>${title}</title><meta name="description" content="desc">
+<link rel="canonical" href="${SITE}${path}">
+</head><body>${extra}</body></html>`;
+};
+
 const base = {
   CNAME: '2eno.dev\n',
   '.nojekyll': '',
@@ -263,9 +273,35 @@ describe('checkDist', () => {
       });
       expect(r.errors).toContain(`sitemap: Seite fehlt: ${SITE}/apps/ (in apps/index.html)`);
     });
+
+    it('reports a page listed more than once in the sitemap', async () => {
+      const r = await make({
+        'sitemap.xml': `<urlset><url><loc>${SITE}/</loc></url><url><loc>${SITE}/</loc></url><url><loc>${SITE}/de/</loc></url></urlset>`,
+      });
+      expect(r.errors).toEqual([`sitemap: Seite mehrfach gelistet: ${SITE}/ (in index.html)`]);
+    });
+
+    it('exempts a noindex page from the reverse sitemap check', async () => {
+      // A noindex page not in sitemap.xml must NOT be flagged by the reverse check.
+      // Uses a non-404 filename to prove the isNoindex check (not a filename
+      // whitelist) is what causes the exemption.
+      const r = await make({
+        'private.html': page({ extra: '', title: 'Private' }).replace('</head>', '<meta name="robots" content="noindex">').replace(/<link rel="canonical"[^>]*>/, ''),
+        'sitemap.xml': `<urlset><url><loc>${SITE}/</loc></url><url><loc>${SITE}/de/</loc></url></urlset>`,
+      });
+      expect(r.errors).toEqual([]);
+    });
   });
 
   describe('canonical accuracy', () => {
+    it('expects a non-index HTML file under its file name', async () => {
+      const r = await make({
+        'foo.html': page({ path: '/foo.html', title: 'Foo' }),
+        'sitemap.xml': `<urlset><url><loc>${SITE}/</loc></url><url><loc>${SITE}/de/</loc></url><url><loc>${SITE}/foo.html</loc></url></urlset>`,
+      });
+      expect(r.errors).toEqual([]);
+    });
+
     it('reports a canonical pointing to another page', async () => {
       const r = await make({
         'index.html': page({ extra: '', path: '/apps/' }), // canonical says /apps/ but file is index.html
@@ -289,17 +325,37 @@ describe('checkDist', () => {
   });
 
   describe('noindex detection', () => {
-    it('accepts body text containing the word noindex', async () => {
-      const r = await make({
-        'index.html': page({ extra: '<p>This page should not be indexed — noindex policy applies.</p>' }),
-      });
-      // Body text with "noindex" must not suppress the hreflang check.
-      // The page is valid, so errors should be empty.
+    it.each([
+      '<meta name="robots" content="noindex" />',
+      '<meta content="noindex, follow" name="robots">',
+    ])('recognises %s', async (meta) => {
+      const r = await make({ 'index.html': nohreflangPage().replace('</head>', `${meta}</head>`) });
       expect(r.errors).toEqual([]);
     });
 
+    it('reports missing hreflang and sitemap even when body text contains "noindex"', async () => {
+      // Page has "noindex" only in body text (no meta tag), is missing hreflang,
+      // and is absent from the sitemap. Without the fix the reverse sitemap check
+      // would wrongly skip it (matching "noindex" in body text).
+      // Uses nohreflangPage so the page lacks hreflang links, ensuring the test
+      // asserts that validation errors ARE still reported.
+      const sitemap = `<urlset><url><loc>${SITE}/de/</loc></url></urlset>`;
+      const r = await make({
+        'index.html': nohreflangPage({ extra: '<p>This page uses a noindex policy.</p>' }),
+        'sitemap.xml': sitemap,
+      });
+      // Body text "noindex" must NOT suppress any validation.
+      expect(r.errors).toContain('index.html: hreflang="en" fehlt');
+      expect(r.errors).toContain('index.html: hreflang="de" fehlt');
+      expect(r.errors).toContain(`sitemap: Seite fehlt: ${SITE}/ (in index.html)`);
+    });
+
     it('exempts pages with a noindex meta tag from hreflang check', async () => {
-      const html = page({ extra: '' }).replace('</head>', '<meta name="robots" content="noindex"><meta name="robots" content="noindex">');
+      // nohreflangPage has no hreflang links. Without the noindex exemption the
+      // hreflang check would report errors, so this test proves the exemption
+      // is what allows it to pass.
+      const html = nohreflangPage()
+        .replace('</head>', '<meta name="robots" content="noindex">');
       const r = await make({ 'index.html': html });
       // noindex page should not be checked for hreflang
       expect(r.errors).toEqual([]);
