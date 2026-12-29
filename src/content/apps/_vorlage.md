@@ -48,6 +48,9 @@ appLinks:
   # - 'AB:CD:…'  (Play Console → App integrity → App signing)
 
 # Must match the Play Console “Data safety” form!
+# The build rejects contradictory declarations:
+#   containsAds or sharedWithThirdParties: true → thirdPartyServices must not be empty
+#   collectsPersonalData or developerReceivesData: true → dataCollected must not be empty
 privacy:
   lastUpdated: 2026-01-01
   collectsPersonalData: false

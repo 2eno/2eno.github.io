@@ -135,6 +135,27 @@ const apps = defineCollection({
         dataDeletion: text.optional(),
         /** Freitext für Besonderheiten */
         notes: text.optional(),
+      }).superRefine((p, ctx) => {
+        // Combinations that would make the privacy page (src/views/AppPrivacy.astro) contradict itself.
+        const reject = (path: (string | number)[], message: string) =>
+          ctx.addIssue({ code: 'custom', path, message });
+        if (p.containsAds && p.thirdPartyServices.length === 0) {
+          reject(['thirdPartyServices'], 'containsAds is true: list the ad networks in thirdPartyServices or set containsAds to false.');
+        }
+        if (p.collectsPersonalData && p.dataCollected.length === 0) {
+          reject(['dataCollected'], 'collectsPersonalData is true: list the data in dataCollected or set collectsPersonalData to false.');
+        }
+        if (p.developerReceivesData && p.dataCollected.length === 0) {
+          reject(['dataCollected'], 'developerReceivesData is true: list the data in dataCollected or set developerReceivesData to false.');
+        }
+        p.dataCollected.forEach((d, i) => {
+          if (d.sharedWithThirdParties && p.thirdPartyServices.length === 0) {
+            reject(
+              ['dataCollected', i, 'sharedWithThirdParties'],
+              'sharedWithThirdParties is true: list the recipients in thirdPartyServices or set sharedWithThirdParties to false.',
+            );
+          }
+        });
       }),
     }),
 });
