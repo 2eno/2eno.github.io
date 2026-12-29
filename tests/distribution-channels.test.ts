@@ -34,7 +34,9 @@ const cases: Case[] = [
   { name: 'download only', data: { downloadUrl, status: 'released' }, buttons: ['github'], named: ['github'] },
   { name: 'Play and download', data: { playStoreUrl, downloadUrl, status: 'released' }, buttons: ['play', 'github'], named: ['play', 'github'] },
   { name: 'coming soon with Play URL and download', data: { playStoreUrl, downloadUrl, status: 'coming-soon' }, buttons: ['github'], named: ['github'] },
-  // No button at all: the page keeps the GitHub paragraph as fallback.
+  // No button at all: the page keeps the GitHub paragraph as fallback (#52),
+  // also when a Play URL is already set but not active yet.
+  { name: 'coming soon with Play URL only', data: { playStoreUrl, status: 'coming-soon' }, buttons: [], named: ['github'] },
   { name: 'no channel', data: { status: 'in-development' }, buttons: [], named: ['github'] },
 ];
 
