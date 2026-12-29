@@ -59,7 +59,7 @@ export function inlineMd(text: string): string {
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*\s][^*]*)\*/g, '<em>$1</em>')
     .replace(
-      /\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g,
+      /\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/(?![\/\\])[^\s)]*)\)/g,
       (_, label, href) =>
         `<a href="${href}"${href.startsWith('http') ? ' rel="noopener"' : ''}>${label}</a>`,
     );

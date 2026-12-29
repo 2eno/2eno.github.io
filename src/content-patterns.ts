@@ -9,6 +9,9 @@ export const PACKAGE_NAME_RE = /^dev\.eno2\.[a-z][a-z0-9_]*$/;
 /** Sichere Project-URL: https://… oder /site-relativ (kein javascript:, //host, \host, leer) */
 export const PROJECT_URL_RE = /^(https:\/\/[^\s\\]+|\/(?![\/\\])[^\s\\]*|[\/])$/;
 
+/** Nur https://… (für externe Links: kein javascript:, http:, //host oder relativer Pfad) */
+export const HTTPS_URL_RE = /^https:\/\/[^\s\\]+$/;
+
 /** Prüft, ob ein Wert (String oder { en, de }) mindestens ein sichtbares Zeichen enthält. */
 export function isNonBlankText(
   v: string | { en: string; de: string },

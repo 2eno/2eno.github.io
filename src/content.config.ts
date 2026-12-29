@@ -10,7 +10,13 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
-import { FINGERPRINT_RE, PACKAGE_NAME_RE, PROJECT_URL_RE, isNonBlankText } from './content-patterns';
+import {
+  FINGERPRINT_RE,
+  HTTPS_URL_RE,
+  PACKAGE_NAME_RE,
+  PROJECT_URL_RE,
+  isNonBlankText,
+} from './content-patterns';
 
 /** Sprachneutraler String oder { en, de } */
 const text = z.union([z.string(), z.object({ en: z.string(), de: z.string() })]);
@@ -21,6 +27,10 @@ const legalText = z.union([nonEmpty, z.object({ en: nonEmpty, de: nonEmpty })]);
 const nonBlankText = text.refine(isNonBlankText, 'Erwartet einen nicht-leeren Text.');
 /** Absätze für längere Texte (Inline-Markdown: **fett**, `code`, [Link](url)) */
 const paragraphs = z.object({ en: z.array(z.string()), de: z.array(z.string()) });
+
+/** Externe URL, nur https. z.url() allein akzeptiert auch javascript: und http:. */
+const httpsUrlError = 'Erwartet eine vollständige URL, die mit https:// beginnt.';
+const httpsUrl = z.url({ error: httpsUrlError, abort: true }).regex(HTTPS_URL_RE, httpsUrlError);
 
 /** SHA-256-Zertifikats-Fingerprint im Format „AB:CD:…“ (32 Byte) oder ein Platzhalter in [eckigen Klammern]. */
 const fingerprint = z
@@ -48,9 +58,9 @@ const apps = defineCollection({
       /** Ausführliche Beschreibung als Absätze */
       about: paragraphs,
       /** Link zum Play-Store-Eintrag. Weglassen, solange die App nicht im Play Store ist. */
-      playStoreUrl: z.url().optional(),
+      playStoreUrl: httpsUrl.optional(),
       /** Download außerhalb von Google Play, z. B. GitHub Releases */
-      downloadUrl: z.url().optional(),
+      downloadUrl: httpsUrl.optional(),
       status: z.enum(['released', 'beta', 'in-development', 'coming-soon']).default('released'),
       /** Akzentfarbe der App-Seite (Hex), z. B. aus dem App-Icon */
       accent: z
@@ -65,7 +75,7 @@ const apps = defineCollection({
       /** Voraussetzungen, z. B. Root-Zugriff */
       requirements: z.array(text).default([]),
       /** Optionaler Link zum Quellcode */
-      repo: z.url().optional(),
+      repo: httpsUrl.optional(),
       tags: z.array(text).default([]),
       /** Auf der Startseite groß hervorheben */
       featured: z.boolean().default(false),
@@ -119,7 +129,7 @@ const apps = defineCollection({
               name: z.string(),
               provider: text,
               purpose: text,
-              privacyPolicyUrl: z.url(),
+              privacyPolicyUrl: httpsUrl,
               /** Rechtsgrundlage, Drittlandübermittlung (auch „keine“) und Speicherdauer; fehlende Angaben erscheinen als [Platzhalter] */
               legalBasis: legalText.optional(),
               thirdCountryTransfer: legalText.optional(),
@@ -147,7 +157,7 @@ const projects = defineCollection({
       description: text,
       /** Ziel der Karte: Landingpage (z. B. /<reponame>/) oder Repo-URL */
       url: z.string().regex(PROJECT_URL_RE, 'URL muss mit https:// beginnen oder ein site-relativer Pfad wie /repo/ sein.'),
-      repo: z.url().optional(),
+      repo: httpsUrl.optional(),
       /** Hauptsprache, z. B. „Kotlin“ (farbiger Punkt wie auf GitHub) */
       language: z.string().optional(),
       license: z.string().optional(),
