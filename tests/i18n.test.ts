@@ -27,9 +27,8 @@ describe('inlineMd', () => {
     expect(inlineMd('[x](data:text/html;base64,AAA)')).not.toContain('<a');
     expect(inlineMd('[x](JaVaScRiPt:alert(1))')).not.toContain('<a');
   });
-  it('dokumentiert: protokollrelative Links (//host) werden als Pfad-Link gebaut', () => {
-    // Dokumentiert aktuelles Verhalten: "//host" beginnt mit "/" und wird als Pfad-Link gebaut.
-    expect(inlineMd('[x](//evil.example)')).toContain('<a href="//evil.example">');
+  it.each(['//evil.example', '/\\evil.example'])('lässt %s als reinen Text stehen', (href) => {
+    expect(inlineMd(`[x](${href})`)).toBe(`[x](${href})`);
   });
   it('baut https-Links mit rel=noopener', () => {
     expect(inlineMd('[Doku](https://example.com/a)')).toBe(
