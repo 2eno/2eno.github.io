@@ -6,6 +6,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import LegalNotice from '../components/LegalNotice.astro';
 import Value from '../components/Value.astro';
+import { activeChannels } from '../lib/channels';
 import { createNumbering, overviewSentence } from '../lib/app-privacy';
 import { appPrivacyUrl, appUrl, type App } from '../lib/content';
 import { site } from '../site.config';
@@ -17,7 +18,8 @@ export interface Props {
 }
 
 const { app, lang } = Astro.props;
-const { name, packageName, playStoreUrl, privacy: p } = app.data;
+const { name, packageName, privacy: p } = app.data;
+const { play, download } = activeChannels(app.data);
 const c = site.contact;
 const en = lang === 'en';
 /** Sprachweiche für die Fließtexte dieser Seite */
@@ -217,7 +219,7 @@ const num = createNumbering();
 
     <h2>{num()} {tx('Distribution', 'Bezug der App')}</h2>
     {
-      playStoreUrl ? (
+      play && (
         <p>
           {tx(
             'The app is distributed via Google Play. When you download it, data (e.g. your Google account, device identifiers, time of download) is transmitted to Google. I have no influence on this. The controller is Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland. More information:',
@@ -228,7 +230,10 @@ const num = createNumbering();
           </a>
           .
         </p>
-      ) : (
+      )
+    }
+    {
+      (download || !play) && (
         <p>
           {tx(
             'The app is provided via GitHub (source code and releases). When you download it, GitHub processes technically necessary data such as your IP address. I have no influence on this. More information:',
