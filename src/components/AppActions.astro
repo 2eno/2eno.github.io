@@ -8,6 +8,7 @@
  * (nicht von Google-Servern einbinden!) und ersetzt den Play-Button.
  */
 import Icon from './Icon.astro';
+import { activeChannels } from '../lib/channels';
 import type { App } from '../lib/content';
 import { t, type Lang } from '../i18n';
 
@@ -18,7 +19,7 @@ export interface Props {
 
 const { app, lang } = Astro.props;
 const { playStoreUrl, downloadUrl, repo, status, name } = app.data;
-const onPlay = playStoreUrl && status !== 'coming-soon';
+const { play: onPlay, download: onDownload } = activeChannels(app.data);
 ---
 
 <div class="actions">
@@ -34,7 +35,7 @@ const onPlay = playStoreUrl && status !== 'coming-soon';
     )
   }
   {
-    downloadUrl && (
+    onDownload && (
       <a class:list={['button', { secondary: onPlay }]} href={downloadUrl} rel="noopener">
         <Icon name="download" />
         {t(lang, 'app.apk')}
@@ -52,7 +53,7 @@ const onPlay = playStoreUrl && status !== 'coming-soon';
     )
   }
   {
-    !onPlay && !downloadUrl && (
+    !onPlay && !onDownload && (
       <p class="soon">{t(lang, status === 'in-development' ? 'app.noDownload.dev' : 'app.noDownload.soon')}</p>
     )
   }
