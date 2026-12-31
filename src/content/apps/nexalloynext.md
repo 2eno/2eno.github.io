@@ -63,11 +63,11 @@ privacy:
       purpose: { en: Applying the patches, de: Anwenden der Patches }
       storage: { en: Locally on the device, de: Lokal auf dem Gerät }
     - type: { en: List of installed apps, de: Liste der installierten Apps }
-      purpose: { en: Showing which installed apps have patches available, de: Anzeige, für welche installierten Apps Patches verfügbar sind }
-      storage: { en: Evaluated locally only, never transmitted, de: Wird nur lokal ausgewertet, nicht übertragen }
+      purpose: { en: "Showing which installed apps have patches available", de: "Anzeige, für welche installierten Apps Patches verfügbar sind" }
+      storage: { en: "Evaluated locally only, never transmitted", de: "Wird nur lokal ausgewertet, nicht übertragen" }
   permissions:
     - name: QUERY_ALL_PACKAGES
-      reason: { en: Detecting which installed apps can be patched and showing their versions., de: Erkennen, welche installierten Apps gepatcht werden können, und Anzeige ihrer Versionen. }
+      reason: { en: "Detecting which installed apps can be patched and showing their versions.", de: "Erkennen, welche installierten Apps gepatcht werden können, und Anzeige ihrer Versionen." }
     - name: INTERNET
       reason: { en: Downloading patch bundles and checking for updates., de: Herunterladen von Patch-Bundles und Prüfen auf Updates. }
     - name: ACCESS_NETWORK_STATE

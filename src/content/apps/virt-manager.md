@@ -55,15 +55,15 @@ features:
 
 screenshots:
   - src: ../../assets/apps/virt-manager/01-connections.png
-    alt: { en: Connection list with two saved hosts, “homelab” and “office-server”, de: Verbindungsliste mit zwei gespeicherten Hosts, „homelab“ und „office-server“ }
+    alt: { en: "Connection list with two saved hosts, “homelab” and “office-server”", de: "Verbindungsliste mit zwei gespeicherten Hosts, „homelab“ und „office-server“" }
   - src: ../../assets/apps/virt-manager/03-machines.png
-    alt: { en: List of virtual machines with status, filters and CPU and memory sparklines, de: Liste der virtuellen Maschinen mit Status, Filter und CPU- und Speicher-Verlaufsgraphen }
+    alt: { en: "List of virtual machines with status, filters and CPU and memory sparklines", de: "Liste der virtuellen Maschinen mit Status, Filter und CPU- und Speicher-Verlaufsgraphen" }
   - src: ../../assets/apps/virt-manager/07-vm-overview.png
-    alt: { en: Status page of the VM “postgres-db” with tiles for CPU, memory, disk I/O and network, de: Statusseite der VM „postgres-db“ mit Kacheln für CPU, Speicher, Disk-I/O und Netzwerk }
+    alt: { en: "Status page of the VM “postgres-db” with tiles for CPU, memory, disk I/O and network", de: "Statusseite der VM „postgres-db“ mit Kacheln für CPU, Speicher, Disk-I/O und Netzwerk" }
   - src: ../../assets/apps/virt-manager/04-host-overview.png
     alt: { en: Host overview with CPU and memory usage plus guest and hardware details, de: Host-Übersicht mit CPU- und Speicherauslastung sowie Angaben zu Gästen und Hardware }
   - src: ../../assets/apps/virt-manager/09-new-vm-media.png
-    alt: { en: New VM wizard, step 1 of 4, with name, operating system and install media, de: Assistent für eine neue VM, Schritt 1 von 4 mit Name, Betriebssystem und Installationsmedium }
+    alt: { en: "New VM wizard, step 1 of 4, with name, operating system and install media", de: "Assistent für eine neue VM, Schritt 1 von 4 mit Name, Betriebssystem und Installationsmedium" }
   - src: ../../assets/apps/virt-manager/03-machines-dark.png
     alt: { en: VM list in the dark theme, de: VM-Liste im dunklen Design }
 
@@ -72,12 +72,12 @@ privacy:
   collectsPersonalData: true
   developerReceivesData: false
   dataCollected:
-    - type: { en: Connection profiles (host name, port, user name, libvirt URI), de: Verbindungsprofile (Hostname, Port, Benutzername, libvirt-URI) }
+    - type: { en: "Connection profiles (host name, port, user name, libvirt URI)", de: "Verbindungsprofile (Hostname, Port, Benutzername, libvirt-URI)" }
       purpose: { en: Connecting to your libvirt hosts, de: Verbindung zu deinen libvirt-Hosts }
       storage: { en: Locally on the device, de: Lokal auf dem Gerät }
     - type: { en: Passwords and private SSH keys, de: Passwörter und private SSH-Schlüssel }
       purpose: { en: Signing in to your hosts, de: Anmeldung an deinen Hosts }
-      storage: { en: Locally, AES-GCM encrypted with a key in the Android Keystore, de: Lokal, AES-GCM-verschlüsselt mit Schlüssel im Android Keystore }
+      storage: { en: "Locally, AES-GCM encrypted with a key in the Android Keystore", de: "Lokal, AES-GCM-verschlüsselt mit Schlüssel im Android Keystore" }
       optional: true
     - type: { en: Known host keys (fingerprints), de: Bekannte Host-Keys (Fingerprints) }
       purpose: { en: Protection against man-in-the-middle attacks, de: Schutz vor Man-in-the-Middle-Angriffen }
@@ -86,7 +86,7 @@ privacy:
     - name: INTERNET
       reason: { en: SSH connections to the hosts you add., de: SSH-Verbindungen zu den von dir eingetragenen Hosts. }
     - name: ACCESS_NETWORK_STATE
-      reason: { en: Detecting whether a network connection is available to re-establish connections cleanly., de: Erkennen, ob eine Netzwerkverbindung besteht, um Verbindungen sauber wiederaufzubauen. }
+      reason: { en: "Detecting whether a network connection is available to re-establish connections cleanly.", de: "Erkennen, ob eine Netzwerkverbindung besteht, um Verbindungen sauber wiederaufzubauen." }
   thirdPartyServices: []
   containsAds: false
   encryptedInTransit: true

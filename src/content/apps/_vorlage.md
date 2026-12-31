@@ -5,6 +5,8 @@
 #   → https://2eno.dev/apps/<appname>/ (EN) und /de/apps/<appname>/ (DE)
 # Bilder nach src/assets/apps/<appname>/. Alle Felder: src/content.config.ts
 # Texte: entweder ein String (gilt für beide Sprachen) oder { en: …, de: … }
+# In { … } Texte mit Komma in Anführungszeichen setzen, sonst endet der Text am Komma:
+#   { en: "Local, encrypted", de: "Lokal, verschlüsselt" }
 # ────────────────────────────────────────────────────────────────
 name: My App
 packageName: dev.eno2.myapp
