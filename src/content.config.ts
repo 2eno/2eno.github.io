@@ -25,6 +25,10 @@ const nonEmpty = z.string().trim().min(1);
 const legalText = z.union([nonEmpty, z.object({ en: nonEmpty, de: nonEmpty })]);
 /** Text, der mindestens ein sichtbares Zeichen enthalten muss */
 const nonBlankText = text.refine(isNonBlankText, 'Erwartet einen nicht-leeren Text.');
+/** Nur Date (YAML ohne Anführungszeichen) oder YYYY-MM-DD. z.coerce.date() machte aus leeren Werten und Zahlen 1970. */
+const isoDate = z.union([z.date(), z.iso.date().transform((s) => new Date(s))], {
+  error: 'Erwartet ein Datum im Format YYYY-MM-DD.',
+});
 /** Absätze für längere Texte (Inline-Markdown: **fett**, `code`, [Link](url)) */
 const paragraphs = z.object({ en: z.array(z.string()), de: z.array(z.string()) });
 
@@ -103,7 +107,7 @@ const apps = defineCollection({
       /** Datenschutzrelevante Angaben → /apps/<appname>/privacy/ */
       privacy: z.object({
         /** Stand der Datenschutzerklärung */
-        lastUpdated: z.coerce.date(),
+        lastUpdated: isoDate,
         /** Werden personenbezogene Daten verarbeitet (durch die App selbst oder eingebundene Dienste)? */
         collectsPersonalData: z.boolean(),
         /** Erhält der Entwickler (also du) irgendwelche Daten? */
@@ -111,10 +115,10 @@ const apps = defineCollection({
         dataCollected: z
           .array(
             z.object({
-              type: text,
-              purpose: text,
+              type: nonBlankText,
+              purpose: nonBlankText,
               /** Wo werden die Daten verarbeitet/gespeichert */
-              storage: text,
+              storage: nonBlankText,
               sharedWithThirdParties: z.boolean().default(false),
               optional: z.boolean().default(false),
             }),
@@ -122,13 +126,13 @@ const apps = defineCollection({
           .default([]),
         /** Geprüfte Rechtsgrundlagen (ganze Sätze); ersetzt den Standardtext samt [Platzhalter]. Nur bei collectsPersonalData sichtbar. */
         legalBasis: legalText.optional(),
-        permissions: z.array(z.object({ name: z.string(), reason: text })).default([]),
+        permissions: z.array(z.object({ name: nonEmpty, reason: nonBlankText })).default([]),
         thirdPartyServices: z
           .array(
             z.object({
-              name: z.string(),
-              provider: text,
-              purpose: text,
+              name: nonEmpty,
+              provider: nonBlankText,
+              purpose: nonBlankText,
               privacyPolicyUrl: httpsUrl,
               /** Rechtsgrundlage, Drittlandübermittlung (auch „keine“) und Speicherdauer; fehlende Angaben erscheinen als [Platzhalter] */
               legalBasis: legalText.optional(),
@@ -140,11 +144,11 @@ const apps = defineCollection({
         containsAds: z.boolean().default(false),
         encryptedInTransit: z.boolean().default(true),
         /** Erläuterung zur Übertragung (überschreibt den Standardtext) */
-        transportNote: text.optional(),
+        transportNote: nonBlankText.optional(),
         /** Wie können Nutzer:innen ihre Daten löschen? */
-        dataDeletion: text.optional(),
+        dataDeletion: nonBlankText.optional(),
         /** Freitext für Besonderheiten */
-        notes: text.optional(),
+        notes: nonBlankText.optional(),
       }).superRefine((p, ctx) => {
         // Combinations that would make the privacy page (src/views/AppPrivacy.astro) contradict itself.
         const reject = (path: (string | number)[], message: string) =>
