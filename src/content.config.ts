@@ -19,14 +19,14 @@ import {
 } from './content-patterns';
 
 /** Sprachneutraler String oder { en, de } */
-const text = z.union([z.string(), z.object({ en: z.string(), de: z.string() })]);
+const text = z.union([z.string(), z.strictObject({ en: z.string(), de: z.string() })]);
 /** Wie `text`, aber nicht leer: Leere Rechtsangaben würden sonst ohne [Platzhalter] veröffentlicht. */
 const nonEmpty = z.string().trim().min(1);
-const legalText = z.union([nonEmpty, z.object({ en: nonEmpty, de: nonEmpty })]);
+const legalText = z.union([nonEmpty, z.strictObject({ en: nonEmpty, de: nonEmpty })]);
 /** Text, der mindestens ein sichtbares Zeichen enthalten muss */
 const nonBlankText = text.refine(isNonBlankText, 'Erwartet einen nicht-leeren Text.');
 /** Absätze für längere Texte (Inline-Markdown: **fett**, `code`, [Link](url)) */
-const paragraphs = z.object({ en: z.array(z.string()), de: z.array(z.string()) });
+const paragraphs = z.strictObject({ en: z.array(z.string()), de: z.array(z.string()) });
 
 /** Externe URL, nur https. z.url() allein akzeptiert auch javascript: und http:. */
 const httpsUrlError = 'Erwartet eine vollständige URL, die mit https:// beginnt.';
@@ -44,7 +44,7 @@ const apps = defineCollection({
   // Dateien mit _ am Anfang (z. B. _vorlage.md) werden ignoriert.
   loader: glob({ pattern: '[^_]*.md', base: './src/content/apps' }),
   schema: ({ image }) =>
-    z.object({
+    z.strictObject({
       /** Anzeigename der App */
       name: z.string(),
       /** Android-Paketname (applicationId), Schema dev.eno2.<appname> */
@@ -83,10 +83,10 @@ const apps = defineCollection({
       order: z.number().default(100),
       /** Ausblenden, ohne die Datei zu löschen */
       draft: z.boolean().default(false),
-      features: z.array(z.object({ title: text, description: text })).default([]),
+      features: z.array(z.strictObject({ title: text, description: text })).default([]),
       screenshots: z
         .array(
-          z.object({
+          z.strictObject({
             src: image(),
             /** Pflicht: beschreibender Alt-Text (Barrierefreiheit) */
             alt: nonBlankText,
@@ -95,13 +95,13 @@ const apps = defineCollection({
         .default([]),
       /** Android App Links → erzeugt Eintrag in /.well-known/assetlinks.json */
       appLinks: z
-        .object({
+        .strictObject({
           enabled: z.boolean().default(false),
           sha256CertFingerprints: z.array(fingerprint).default([]),
         })
         .default({ enabled: false, sha256CertFingerprints: [] }),
       /** Datenschutzrelevante Angaben → /apps/<appname>/privacy/ */
-      privacy: z.object({
+      privacy: z.strictObject({
         /** Stand der Datenschutzerklärung */
         lastUpdated: z.coerce.date(),
         /** Werden personenbezogene Daten verarbeitet (durch die App selbst oder eingebundene Dienste)? */
@@ -110,7 +110,7 @@ const apps = defineCollection({
         developerReceivesData: z.boolean().default(false),
         dataCollected: z
           .array(
-            z.object({
+            z.strictObject({
               type: text,
               purpose: text,
               /** Wo werden die Daten verarbeitet/gespeichert */
@@ -122,10 +122,10 @@ const apps = defineCollection({
           .default([]),
         /** Geprüfte Rechtsgrundlagen (ganze Sätze); ersetzt den Standardtext samt [Platzhalter]. Nur bei collectsPersonalData sichtbar. */
         legalBasis: legalText.optional(),
-        permissions: z.array(z.object({ name: z.string(), reason: text })).default([]),
+        permissions: z.array(z.strictObject({ name: z.string(), reason: text })).default([]),
         thirdPartyServices: z
           .array(
-            z.object({
+            z.strictObject({
               name: z.string(),
               provider: text,
               purpose: text,
@@ -173,7 +173,7 @@ const apps = defineCollection({
 const projects = defineCollection({
   loader: glob({ pattern: '[^_]*.md', base: './src/content/projects' }),
   schema: ({ image }) =>
-    z.object({
+    z.strictObject({
       name: text,
       description: text,
       /** Ziel der Karte: Landingpage (z. B. /<reponame>/) oder Repo-URL */

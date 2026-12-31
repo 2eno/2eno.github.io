@@ -64,7 +64,7 @@ privacy:
       sharedWithThirdParties: true
     - type: { en: GitHub access token, de: GitHub-Zugangstoken }
       purpose: { en: Setting repository secrets on your behalf, de: Setzen von Repository-Secrets in deinem Auftrag }
-      storage: { en: Locally, encrypted with a key in the Android Keystore, de: Lokal, verschlüsselt mit Schlüssel im Android Keystore }
+      storage: { en: "Locally, encrypted with a key in the Android Keystore", de: "Lokal, verschlüsselt mit Schlüssel im Android Keystore" }
       optional: true
     - type: { en: Bitwarden login or session, de: Bitwarden-Anmeldedaten bzw. Sitzung }
       purpose: { en: Saving the key to your Bitwarden vault, de: Speichern des Schlüssels in deinem Bitwarden-Tresor }

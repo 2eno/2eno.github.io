@@ -56,7 +56,7 @@ screenshots:
   - src: ../../assets/apps/openrgb-remote/onboarding-1-welcome-de.png
     alt: { en: "Welcome screen (German UI): “Your RGB lighting on your phone” with a color wheel and a security notice", de: "Willkommensbildschirm: „Deine RGB-Beleuchtung auf dem Handy“ mit Farbkreis und Sicherheitshinweis" }
   - src: ../../assets/apps/openrgb-remote/devices-phone-de.png
-    alt: { en: Device list of the connected gaming PC with keyboard, mainboard, ARGB controller and graphics card plus color bars, de: Geräteliste des verbundenen Gaming-PCs mit Tastatur, Mainboard, ARGB-Controller und Grafikkarte samt Farbleisten }
+    alt: { en: "Device list of the connected gaming PC with keyboard, mainboard, ARGB controller and graphics card plus color bars", de: "Geräteliste des verbundenen Gaming-PCs mit Tastatur, Mainboard, ARGB-Controller und Grafikkarte samt Farbleisten" }
   - src: ../../assets/apps/openrgb-remote/onboarding-3-connect-de.png
     alt: { en: Network scan with discovered OpenRGB servers and their addresses, de: Netzwerksuche nach PCs mit gefundenen OpenRGB-Servern und ihren Adressen }
   - src: ../../assets/apps/openrgb-remote/onboarding-2-server-de.png
