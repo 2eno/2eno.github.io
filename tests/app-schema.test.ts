@@ -47,3 +47,57 @@ describe('app privacy declaration', () => {
     expect(result.error).toBeUndefined();
   });
 });
+
+describe('app privacy texts', () => {
+  const paths = (privacy: Record<string, unknown>) =>
+    parse(privacy).error?.issues.map((i) => i.path.join('.'));
+
+  const permission = { name: 'Internet', reason: 'Sync' };
+  // Each builder returns a privacy block that is valid apart from the given value.
+  const localized: [string, (v: unknown) => Record<string, unknown>][] = [
+    ['dataCollected.0.type', (v) => ({ dataCollected: [{ ...entry, type: v }] })],
+    ['dataCollected.0.purpose', (v) => ({ dataCollected: [{ ...entry, purpose: v }] })],
+    ['dataCollected.0.storage', (v) => ({ dataCollected: [{ ...entry, storage: v }] })],
+    ['permissions.0.reason', (v) => ({ permissions: [{ ...permission, reason: v }] })],
+    ['thirdPartyServices.0.provider', (v) => ({ thirdPartyServices: [{ ...service, provider: v }] })],
+    ['thirdPartyServices.0.purpose', (v) => ({ thirdPartyServices: [{ ...service, purpose: v }] })],
+    ['transportNote', (v) => ({ transportNote: v })],
+    ['dataDeletion', (v) => ({ dataDeletion: v })],
+    ['notes', (v) => ({ notes: v })],
+  ];
+  const names: typeof localized = [
+    ['permissions.0.name', (v) => ({ permissions: [{ ...permission, name: v }] })],
+    ['thirdPartyServices.0.name', (v) => ({ thirdPartyServices: [{ ...service, name: v }] })],
+  ];
+
+  describe.each(localized)('%s', (field, build) => {
+    it.each(['', '  ', { en: 'Text', de: '' }])('rejects %j', (value) => {
+      expect(paths(build(value))).toEqual([`privacy.${field}`]);
+    });
+
+    it('accepts text', () => {
+      expect(parse(build({ en: 'Text', de: 'Text' })).error).toBeUndefined();
+    });
+  });
+
+  describe.each(names)('%s', (field, build) => {
+    it.each(['', '  '])('rejects %j', (value) => {
+      expect(paths(build(value))).toEqual([`privacy.${field}`]);
+    });
+  });
+
+  it.each([null, 2026, true, 'not-a-date', '2026-02-30', '', new Date('invalid')])(
+    'rejects %s as lastUpdated',
+    (lastUpdated) => {
+      expect(paths({ lastUpdated })).toEqual(['privacy.lastUpdated']);
+    },
+  );
+
+  it.each([new Date('2026-01-01'), '2026-01-01'])('accepts %s as lastUpdated', (lastUpdated) => {
+    const result = parse({ lastUpdated });
+    expect(result.error).toBeUndefined();
+    expect((result.data as { privacy: { lastUpdated: Date } }).privacy.lastUpdated).toEqual(
+      new Date('2026-01-01'),
+    );
+  });
+});
